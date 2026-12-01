@@ -1,6 +1,8 @@
 # Automatic context (the hook)
 
-Claude Code runs `flowmap hook` on every prompt. When the prompt looks like a code task with a matching symbol, flowmap adds the candidate edit points and the top flow (~800 tokens) to the prompt's context, framed as candidates to confirm before editing. For anything else (chat, slash commands, `commit and push`, `run the tests`, general questions) it adds nothing.
+Claude Code runs `flowmap hook` on every prompt. When the prompt looks like a code task with a matching symbol, flowmap adds the candidate edit points, the top flow in full and the other matching flows cut to the path to each edit point (~600–1,000 tokens) to the prompt's context, framed as candidates to confirm before editing. For anything else (chat, slash commands, `commit and push`, `run the tests`, general questions) it adds nothing.
+
+Why the top flow in full, when `find` is compact: in a same-build agent A/B (v0.4.1, Directus, 20 commits × 2) the full chain cut tokens before the first edit by 41% against 26% for the compact form when the pointers were right, and tool calls by 26% against 17%, because the agent searched less around the edit point. Compact is better for `find` itself, where an agent asks for pointers on purpose.
 
 Why a hook and not just the MCP tools: in the [agent A/B](evaluation.md#with-a-real-agent), pointers returned by the `find` tool were treated as a hint and the agent explored as much as without them; the same pointers arriving with the prompt changed its plan.
 

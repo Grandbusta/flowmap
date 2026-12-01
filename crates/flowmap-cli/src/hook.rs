@@ -11,7 +11,7 @@
 //! decision to stderr.
 
 use flowmap_core::build::{get_index, scan_dir, source_files};
-use flowmap_core::format::format_query;
+use flowmap_core::format::format_query_with;
 use flowmap_core::model::FeatureIndex;
 use flowmap_core::query::{QueryOptions, run_query};
 use flowmap_core::text::terms;
@@ -112,7 +112,7 @@ pub fn decide(prompt: &str, index: &FeatureIndex) -> Decision {
     if !confident {
         return Decision::Skip("weak match");
     }
-    Decision::Inject(format!("{PREAMBLE}\n\n{}\n\n{EPILOGUE}", format_query(index, &r)))
+    Decision::Inject(format!("{PREAMBLE}\n\n{}\n\n{EPILOGUE}", format_query_with(index, &r, true)))
 }
 
 fn debug(msg: &str) {

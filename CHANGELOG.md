@@ -2,6 +2,10 @@
 
 Upgrading never needs a manual step: when the index format changes, flowmap rebuilds `.flowmap/index.bin` the next time it runs.
 
+## v0.4.1
+
+**The prompt hook shows the top flow in full again; `find` stays compact.** An agent A/B on Directus compared the two forms on the same build. With the full top flow, Claude used 41% fewer tokens before its first edit, against 26% with the compact form, when flowmap's picks were right. Tool calls fell 26% against 17%, and quality was the same. The full chain shows the code around the edit point, so the agent searches less. `find` in the CLI and MCP keeps the compact form.
+
 ## v0.4.0
 
 More frameworks, and answers about half the size.

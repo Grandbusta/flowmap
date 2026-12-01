@@ -69,7 +69,7 @@ Up to v0.3 the top flow was printed in full under the edit points. On Papermark,
 | Activepieces | 982 → **484** (−51%) | 1,844 → **1,375** (−25%) |
 | Papermark | 616 → **408** (−34%) | 3,304 → **3,198** (−3%) |
 
-The agent A/B runs below used the earlier, full output.
+Fewer tokens per answer did not mean a cheaper agent, though: see [v0.4.1](#v041-full-flow-in-the-hook-compact-find) below. The hook keeps the first flow in full; `find` (CLI, MCP) is compact.
 
 ## With a real agent
 
@@ -89,6 +89,26 @@ The agent A/B runs below used the earlier, full output.
 | right file edited | 0 pts | −20 pts [−50, 0] |
 
 Follow-up with the hedged hook wording (20 of those commits × 2 runs, $4): on right-pointer commits it kept the savings (tokens before first edit −35% [−50, −21], tool calls −27% [−41, −13], cost −6% [−15, +1]); on wrong-pointer commits the quality loss halved to −10 pts [−30, 0] and tool calls fell 20%. The remaining loss is one commit where the agent checked the pointer and still chose it, making a plausible fix in a different file from the real one.
+
+### v0.4.1: full flow in the hook, compact `find`
+
+After `find` went compact in v0.4.0, the hook arm was re-run on the 20 Directus commits of the follow-up above (2 runs each, Sonnet), against the earlier no-flowmap runs on the same commits; then again on the same build with the hook's top flow printed in full, so only the format differed. $8.88 for 80 runs.
+
+| change vs no flowmap, same commit | hook, top flow in full (v0.4.1) | hook, compact (v0.4.0) |
+|---|---|---|
+| **flowmap's top 5 had a changed file (10 commits)** | | |
+| tokens before the first edit | **−41% [−55, −26]** | −26% [−43, −10] |
+| tool calls | **−26% [−40, −13]** | −17% [−34, 0] |
+| tokens processed | **−21% [−34, −8]** | −12% [−25, −2] |
+| cost per task | −8% [−17, 0] | −5% [−16, +4] |
+| wall time | **−29% [−37, −21]** | −23% [−33, −14] |
+| right file edited | 0 pts | 0 pts |
+| **all 20 commits** | | |
+| tokens before the first edit | −28% [−43, −10] | −17% [−32, −2] |
+| tool calls | −19% [−30, −9] | −9% [−20, +2] |
+| right file edited | −5 pts [−15, 0] | −5 pts [−15, 0] |
+
+Paired directly on each commit, the full form used 16% fewer tokens before the first edit [−31, 0] and 7–9% fewer overall, never worse on any measure. The extra ~150–500 tokens show the agent the service, repository and validation steps around the edit point, which saves more searching than they cost. So the hook prints the top flow in full and `find` stays compact. Small n (10 commits per split); one model.
 
 ### Second codebase: Immich (NestJS)
 

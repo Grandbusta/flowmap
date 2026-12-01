@@ -93,7 +93,15 @@ pub fn format_flow(index: &FeatureIndex, flow: &Flow, starred: &HashSet<String>,
     lines.join("\n")
 }
 
+/// `find` for the CLI and MCP: every flow cut to its entry chain plus the path to each ★.
 pub fn format_query(index: &FeatureIndex, r: &QueryResult) -> String {
+    format_query_with(index, r, false)
+}
+
+/// `full_first`: print the top flow in full. The prompt hook uses this: in a same-build agent
+/// A/B on Directus the full chain cut tokens before the first edit by 41% vs 26% for the
+/// compact form (pointers right), because the agent then searched less around the edit point.
+pub fn format_query_with(index: &FeatureIndex, r: &QueryResult, full_first: bool) -> String {
     if r.terms.is_empty() {
         return format!("No searchable terms in \"{}\".", r.query);
     }
@@ -129,9 +137,13 @@ pub fn format_query(index: &FeatureIndex, r: &QueryResult) -> String {
         // Compact: each flow's entry chain plus the call path down to each ★; the full chain
         // is one call away (`flowmap show <id>` / show_flow). Full first flows cost ~500 tokens
         // per answer without making pointing better.
-        out.push("FLOWS (entry chain and the path to each ★; full: flowmap show <id>)".into());
-        for f in &r.flows {
-            out.push(format_flow(index, f.flow, &r.starred, 25, true));
+        if full_first {
+            out.push("FLOWS (entry → data; first in full, rest focused on ★)".into());
+        } else {
+            out.push("FLOWS (entry chain and the path to each ★; full: flowmap show <id>)".into());
+        }
+        for (i, f) in r.flows.iter().enumerate() {
+            out.push(format_flow(index, f.flow, &r.starred, 25, !(full_first && i == 0)));
             out.push(String::new());
         }
     }
