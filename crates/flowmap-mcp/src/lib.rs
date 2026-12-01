@@ -25,8 +25,9 @@ use std::time::Instant;
 const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS: &str = "flowmap maps this codebase by feature flow (route → middleware → controller → validation → service → data). \
-For any task that changes or investigates code, call `find` with the task in plain words before searching or reading files, \
-then read only the spans it points to (or call `expand` on a symbol). Call `who_uses` before changing shared code.";
+For any task that changes or investigates code, first call `find` with the task in plain words, e.g. find({\"query\": \"fix the user email validation\"}), \
+before searching or reading files. It returns file:line ranges: read those ranges (or call expand({\"symbol\": ...})) instead of grepping. \
+Call who_uses({\"symbol\": ...}) before changing shared code.";
 
 pub struct Server {
     root: PathBuf,
@@ -103,13 +104,22 @@ impl Server {
 
     fn run_tool(&mut self, name: &str, args: &Value) -> Result<String> {
         let s = |k: &str| args.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
+        // Agents often call a tool before they have seen its schema (Claude Code
+        // defers MCP schemas) and guess the argument name: accept the usual
+        // guesses, and a lone string argument under any name.
+        let lone_string = || {
+            let strings: Vec<&str> = args.as_object().into_iter().flatten().filter_map(|(_, v)| v.as_str()).map(str::trim).filter(|v| !v.is_empty()).collect();
+            if strings.len() == 1 { Some(strings[0]) } else { None }
+        };
+        let any = |keys: &[&str]| keys.iter().find_map(|k| s(k)).or_else(lone_string);
         let n = |k: &str, d: usize| args.get(k).and_then(Value::as_u64).map(|v| v as usize).unwrap_or(d);
         let b = |k: &str, d: bool| args.get(k).and_then(Value::as_bool).unwrap_or(d);
         let root = self.root.clone();
 
         match name {
             "find" => {
-                let task = s("task").ok_or_else(|| anyhow::anyhow!("`task` is required: describe the change or question in plain words"))?;
+                let task = any(&["query", "task", "prompt", "question", "q", "description", "text", "request"])
+                    .ok_or_else(|| anyhow::anyhow!("pass the task in plain words as `query`, e.g. {{\"query\": \"fix the user email validation\"}}"))?;
                 let ranker = s("ranker").unwrap_or("hybrid").to_string();
                 if !RANKERS.iter().any(|(r, _)| *r == ranker) {
                     anyhow::bail!("unknown ranker {ranker:?}");
@@ -120,7 +130,7 @@ impl Server {
                 Ok(format_query(index, &r))
             }
             "show_flow" => {
-                let id = s("id").ok_or_else(|| anyhow::anyhow!("`id` is required (from `find` or `list_flows`)"))?;
+                let id = any(&["id", "flow", "flow_id", "flowId", "name"]).ok_or_else(|| anyhow::anyhow!("pass the flow id as `id` (from `find` or `list_flows`), e.g. {{\"id\": \"users.update\"}}"))?;
                 let index = self.index()?;
                 match index.flows.iter().find(|f| f.id == id) {
                     Some(flow) => Ok(format_flow(index, flow, &HashSet::new(), usize::MAX, false)),
@@ -131,7 +141,7 @@ impl Server {
                 }
             }
             "list_flows" => {
-                let filter = s("filter").map(str::to_lowercase);
+                let filter = any(&["filter", "query", "q", "search"]).map(str::to_lowercase);
                 let index = self.index()?;
                 let rows: Vec<String> = index
                     .flows
@@ -142,7 +152,8 @@ impl Server {
                 Ok(if rows.is_empty() { "No matching flows.".into() } else { format!("{} flows\n{}", rows.len(), rows.join("\n")) })
             }
             "expand" | "who_uses" => {
-                let q = s("symbol").ok_or_else(|| anyhow::anyhow!("`symbol` is required: an id, `Class.method`, or a function name"))?;
+                let q = any(&["symbol", "name", "id", "symbol_id", "symbolId", "function", "query"])
+                    .ok_or_else(|| anyhow::anyhow!("pass the symbol as `symbol`: an id from `find`, `Class.method`, or a function name"))?;
                 let index = self.index()?;
                 match lookup(index, q) {
                     Lookup::Found(node) if name == "expand" => Ok(format_expand(index, &root, node, b("include_code", true), n("max_lines", 80).max(1))),
@@ -161,15 +172,15 @@ fn tool_definitions() -> Value {
         {
             "name": "find",
             "title": "Find where to start",
-            "description": "Start here for any task that changes or investigates code (bug fix, feature, refactor, \"where is X handled?\"). Returns the likely edit points (file:line ranges with signatures) and the request flows they sit on (route → middleware → controller → service → data), as pointers rather than code. Then read only those spans, or call `expand` on a symbol.",
+            "description": "Start here for any task that changes or investigates code (bug fix, feature, refactor, \"where is X handled?\"). Returns the likely edit points (file:line ranges with signatures) and the request flows they sit on (route → middleware → controller → service → data), as pointers rather than code. Then read only those spans, or call `expand` on a symbol. Call as find({\"query\": \"<the task>\"}).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "task": { "type": "string", "description": "The task or question in plain words, e.g. \"fix the user email validation\"." },
+                    "query": { "type": "string", "description": "The task or question in plain words, e.g. \"fix the user email validation\". (`task` is accepted too.)" },
                     "max_flows": { "type": "integer", "minimum": 0, "maximum": 10, "default": 3, "description": "How many flows to include." },
                     "ranker": { "type": "string", "enum": rankers, "default": "hybrid", "description": "Ranking mode; leave as default unless results look off." }
                 },
-                "required": ["task"]
+                "required": ["query"]
             },
             "annotations": { "readOnlyHint": true, "openWorldHint": false }
         },

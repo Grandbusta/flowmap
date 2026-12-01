@@ -59,7 +59,7 @@ users.update  PATCH /api/users/:id  (src/routes/user.routes.ts:11)
 
 | Tool | What it returns |
 |---|---|
-| `find(task)` | Edit points (file:line + signature) and the flows they sit on, for a task in plain words. The server tells the agent to call this before searching or reading files. |
+| `find(query)` | Edit points (file:line + signature) and the flows they sit on, for a task in plain words. The server tells the agent to call this before searching or reading files. |
 | `expand(symbol)` | One symbol in context: signature, layer, flows, callees, callers and its numbered source lines (`include_code`, `max_lines`). Replaces reading whole files. |
 | `who_uses(symbol, depth)` | Callers up to `depth` levels and every flow that reaches the symbol: what a change could break. |
 | `show_flow(id)` | The full ordered skeleton of one flow. |

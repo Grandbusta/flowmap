@@ -125,8 +125,18 @@ fn speaks_mcp_and_answers_every_tool() {
     let (text, _) = c.tool("list_flows", json!({ "filter": "orders" }));
     assert!(text.starts_with("3 flows"), "{text}");
 
+    // Argument names an agent guesses before seeing the schema all work.
+    for args in [json!({ "query": "fix the user email validation" }), json!({ "prompt": "fix the user email validation" }), json!({ "whatever": "fix the user email validation" })] {
+        let (text, err) = c.tool("find", args.clone());
+        assert!(!err && text.contains("isValidEmail"), "{args}: {text}");
+    }
+    let (text, err) = c.tool("expand", json!({ "name": "UserService.updateProfile", "include_code": false }));
+    assert!(!err && text.starts_with("UserService.updateProfile"), "{text}");
+    let (text, err) = c.tool("show_flow", json!({ "flow_id": "orders.cancelOrder" }));
+    assert!(!err && text.starts_with("orders.cancelOrder"), "{text}");
+
     let (text, err) = c.tool("find", json!({}));
-    assert!(err && text.contains("`task` is required"), "{text}");
+    assert!(err && text.contains("as `query`"), "{text}");
 
     let unknown = c.request("resources/list", json!({}));
     assert_eq!(unknown["error"]["code"], -32601);
