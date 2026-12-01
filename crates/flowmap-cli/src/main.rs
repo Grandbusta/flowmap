@@ -23,6 +23,7 @@ const USAGE: &str = "flowmap — map feature flows so agents read only what a ta
                                         callers and flows a change would affect
   flowmap stats [--root DIR]                 index size and token estimates
   flowmap mcp [--root DIR]                   serve the tools above over MCP (stdio)
+  flowmap --version
 
 rankers: names, hybrid (default), hybrid-file";
 
@@ -48,6 +49,7 @@ fn parse_args() -> Result<Args> {
             "--depth" => a.depth = it.next().and_then(|v| v.parse().ok()).unwrap_or(2),
             "--no-code" => a.code = false,
             "-h" | "--help" => a.positional = vec!["help".into()],
+            "-V" | "--version" => a.positional = vec!["version".into()],
             _ => a.positional.push(arg),
         }
     }
@@ -131,6 +133,7 @@ fn main() -> Result<()> {
             }
         }
         "mcp" => flowmap_mcp::serve(&a.root)?,
+        "version" => println!("flowmap {}", env!("CARGO_PKG_VERSION")),
         "stats" => {
             let index = get_index(&a.root)?;
             let list = format_flow_list(&index);

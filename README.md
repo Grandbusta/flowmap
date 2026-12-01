@@ -22,19 +22,38 @@ users.update  PATCH /api/users/:id  (src/routes/user.routes.ts:11)
 
 Output is pointers only (file:line ranges, one-line signatures, layer tags), never code bodies. A Directus-sized API (1,276 files) indexes in **~0.35 s** using **~85 MB**, and a query takes **~40 ms**.
 
-## Build and use
+## Install
 
-Rust 1.85 (pinned in `rust-toolchain.toml`; oxc 0.75 needs ≥ 1.85).
+macOS and Linux:
 
 ```bash
-cargo build --release
-./target/release/flowmap index --root path/to/repo        # writes path/to/repo/.flowmap/index.json
-./target/release/flowmap flows --root path/to/repo        # one line per flow (~10 tokens each)
-./target/release/flowmap find "<task>" --root path/to/repo [--json] [--top N] [--ranker names|hybrid|hybrid-file]
-./target/release/flowmap show users.update --root path/to/repo
-./target/release/flowmap expand UserService.updateProfile --root path/to/repo [--no-code]
-./target/release/flowmap who-uses isValidEmail --root path/to/repo [--depth N]
-./target/release/flowmap stats --root path/to/repo
+curl -fsSL https://raw.githubusercontent.com/Grandbusta/flowmap/main/install.sh | sh
+```
+
+This downloads the right prebuilt binary from [GitHub Releases](https://github.com/Grandbusta/flowmap/releases), verifies its SHA-256 checksum and installs it to `~/.local/bin` (`FLOWMAP_INSTALL_DIR` to change, `FLOWMAP_VERSION=v0.1.0` to pin a release). Linux builds are static, so they run on any distribution.
+
+Windows: download `flowmap-x86_64-pc-windows-msvc.zip` from the [latest release](https://github.com/Grandbusta/flowmap/releases/latest) and put `flowmap.exe` on your `PATH`.
+
+From source (Rust 1.85+): `cargo install --locked --git https://github.com/Grandbusta/flowmap flowmap`
+
+## Use
+
+```bash
+cd your-project
+flowmap find "fix the user email validation"     # index is built on first use (~0.35 s for 1,300 files)
+claude mcp add flowmap -- flowmap mcp --root .     # give Claude Code the tools
+```
+
+All commands:
+
+```bash
+flowmap index --root path/to/repo        # writes path/to/repo/.flowmap/index.json
+flowmap flows --root path/to/repo        # one line per flow (~10 tokens each)
+flowmap find "<task>" --root path/to/repo [--json] [--top N] [--ranker names|hybrid|hybrid-file]
+flowmap show users.update --root path/to/repo
+flowmap expand UserService.updateProfile --root path/to/repo [--no-code]
+flowmap who-uses isValidEmail --root path/to/repo [--depth N]
+flowmap stats --root path/to/repo
 ```
 
 Try it on the bundled fixture: `flowmap find "orders can be cancelled by other users" --root fixtures/express-app`.
@@ -46,7 +65,7 @@ Commands reuse the saved index while it is newer than every source file and rebu
 `flowmap mcp` serves the same features as [MCP](https://modelcontextprotocol.io) tools over stdio. Register it with Claude Code from the repo you want mapped:
 
 ```bash
-claude mcp add flowmap -- /absolute/path/to/flowmap mcp --root .
+claude mcp add flowmap -- flowmap mcp --root .
 ```
 
 Any other MCP client: command `flowmap`, arguments `mcp --root <repo>`.
@@ -128,9 +147,12 @@ Directus `api/`, history pinned at `be1c30679`:
 
 On unseen commits, hybrid ranking finds the changed file about as often as BM25 (a few points is 2–3 commits, not significant at n=60) but gets there with **~35–40% fewer tokens**, because it points at function-sized spans; in over half of commits a top-5 edit point overlaps the exact lines that changed.
 
-## Tests
+## Develop
+
+Rust 1.85 (pinned in `rust-toolchain.toml`).
 
 ```bash
+cargo build --release          # target/release/flowmap
 cargo test --release
 ```
 
@@ -139,6 +161,16 @@ cargo test --release
 ```bash
 FLOWMAP_BLESS=1 cargo test -p flowmap-core --release --test golden
 ```
+
+### Releasing
+
+Bump `version` in `Cargo.toml`, commit, then tag and push:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+`.github/workflows/release.yml` builds macOS (arm64, x86_64), Linux (x86_64, arm64; static musl) and Windows (x86_64) with `scripts/package.sh`, smoke-tests each binary, and publishes a GitHub Release with the archives, `.sha256` files, `SHA256SUMS` and `install.sh`.
 
 ## Known limits / next steps
 
