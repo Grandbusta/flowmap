@@ -17,9 +17,9 @@ fn rules() -> &'static Rules {
             name: vec![
                 ("controller", r(r"Controller\b")),
                 ("service", r(r"Service\b")),
-                ("data", r(r"(Repository|Repo|Dao|Model)\b")),
+                ("data", r(r"(Repository|Repo|Dao|Model|Entity)\b")),
                 ("validation", r(r"(Schema|Dto|Validator)\b")),
-                ("middleware", r(r"Middleware\b")),
+                ("middleware", r(r"(Middleware|Guard|Interceptor|Pipe)\b")),
             ],
             path: vec![
                 ("route", r(r"(?i)(^|[/.])(routes?|routers?|endpoints?)([/.]|$)")),
@@ -31,7 +31,7 @@ fn rules() -> &'static Rules {
                 ("util", r(r"(?i)(^|[/.])(utils?|lib|helpers?|common|shared)([/.]|$)")),
             ],
             concerns: vec![
-                ("validation", r(r"\b(isValid\w*|validate\w*|ValidationError|schema\.parse|\.parse\(|\.safeParse\(|assert\w*)\b|/\^?[^/\n]{3,}/[gimsuy]*\.test\(|\.test\(")),
+                ("validation", r(r"@(Is[A-Z]\w*|Matches|Length|MinLength|MaxLength|Min|Max|ValidateNested)\(|\b(isValid\w*|validate\w*|ValidationError|schema\.parse|\.parse\(|\.safeParse\(|assert\w*)\b|/\^?[^/\n]{3,}/[gimsuy]*\.test\(|\.test\(")),
                 ("auth", r(r"\b(auth\w*|[Tt]oken|jwt|verifyToken|permission\w*|role|session|Unauthorized|Forbidden)\b")),
                 ("persistence", r(r"\b(db\.|query\(|prisma\.|knex|\.save\(|\.findOne|\.findMany|INSERT\s+INTO|SELECT\s|UPDATE\s+\w+\s+SET|DELETE\s+FROM|this\.repo\b|Repository\b)")),
                 ("notification", r(r"(?i)\b(mailer|sendMail|send(Email|Verification|Confirmation|Notification)\w*|notify\w*|sms|push)\b")),

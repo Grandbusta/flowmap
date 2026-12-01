@@ -1,7 +1,7 @@
 //! Cross-file linking, Express routes, flow tracing and JSON output in the same
 //! format (FeatureIndex v2) that `flowmap find` reads.
 
-use crate::extract::{ArgDesc, Callee, FileFacts, Import};
+use crate::extract::{ArgDesc, Callee, Deco, FileFacts, Import};
 use crate::text::{doc_terms, terms};
 use regex::Regex;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -25,6 +25,8 @@ pub struct Linker<'f> {
     name_ids: HashMap<String, usize>,
     /// guards recursion through call_type <-> resolve_callee
     call_depth: u8,
+    /// Learned non-relative import prefixes (tsconfig `paths`/`baseUrl`): prefix -> replacement.
+    aliases: Vec<(String, String)>,
 }
 
 const EXTS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
@@ -51,7 +53,59 @@ impl<'f> Linker<'f> {
             offsets.push(total);
             total += f.nodes.len();
         }
-        Linker { files, by_path: files.iter().enumerate().map(|(i, f)| (f.rel.clone(), i)).collect(), offsets, names: vec![], name_ids: HashMap::new(), call_depth: 0 }
+        let by_path = files.iter().enumerate().map(|(i, f)| (f.rel.clone(), i)).collect();
+        let mut lk = Linker { files, by_path, offsets, names: vec![], name_ids: HashMap::new(), call_depth: 0, aliases: vec![] };
+        lk.aliases = lk.learn_aliases();
+        lk
+    }
+
+    /// `src/services/x` (baseUrl) and `@app/api/services/x` (paths) style imports. The
+    /// tsconfig may sit outside the indexed folder, so learn them from the imports: a
+    /// prefix of one or two segments is an alias when at least 3 distinct specifiers use
+    /// it and most of them name a file in the index once the prefix is swapped for
+    /// `` or `src/`. A package such as `@nestjs/common` fails that test.
+    fn learn_aliases(&self) -> Vec<(String, String)> {
+        let mut specs: HashSet<&str> = HashSet::new();
+        for f in self.files {
+            let imported = f.imports.values().map(|i| match i {
+                Import::Named(s, _) | Import::Default(s) | Import::Namespace(s) => s.as_str(),
+            });
+            specs.extend(imported.chain(f.reexports.iter().map(|r| r.1.as_str())).chain(f.star_reexports.iter().map(|s| s.as_str())).filter(|s| !s.starts_with('.')));
+        }
+        let mut by_prefix: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        for s in &specs {
+            let segs: Vec<&str> = s.split('/').collect();
+            for k in 1..=2.min(segs.len() - 1) {
+                by_prefix.entry(format!("{}/", segs[..k].join("/"))).or_default().push(s);
+            }
+        }
+        let mut out = vec![];
+        for (prefix, list) in by_prefix {
+            if list.len() < 3 {
+                continue;
+            }
+            let best = ["", "src/"]
+                .iter()
+                .map(|r| (r, list.iter().filter(|s| self.lookup(&format!("{r}{}", &s[prefix.len()..])).is_some()).count()))
+                .max_by_key(|(_, n)| *n);
+            if let Some((r, n)) = best {
+                if n * 10 >= list.len() * 6 {
+                    out.push((prefix, r.to_string()));
+                }
+            }
+        }
+        out.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+        out
+    }
+
+    /// A module path without extension (or with a .js one) -> file index.
+    fn lookup(&self, base: &str) -> Option<usize> {
+        static JS_EXT: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+        let stripped = JS_EXT.get_or_init(|| Regex::new(r"\.(m|c)?js$").unwrap()).replace(base, "").to_string();
+        if let Some(&i) = self.by_path.get(base) {
+            return Some(i);
+        }
+        EXTS.iter().find_map(|e| self.by_path.get(&format!("{stripped}.{e}")).copied()).or_else(|| EXTS.iter().find_map(|e| self.by_path.get(&format!("{stripped}/index.{e}")).copied()))
     }
 
     fn intern(&mut self, s: &str) -> usize {
@@ -69,20 +123,12 @@ impl<'f> Linker<'f> {
 
     fn resolve_module(&self, from: usize, spec: &str) -> Option<usize> {
         if !spec.starts_with('.') {
-            return None; // package import: outside the index
+            // an alias, or a package import (outside the index)
+            let (prefix, repl) = self.aliases.iter().find(|(p, _)| spec.starts_with(p.as_str()))?;
+            return self.lookup(&format!("{repl}{}", &spec[prefix.len()..]));
         }
         let dir = Path::new(&self.files[from].rel).parent().unwrap_or(Path::new(""));
-        let base = normalize_path(&dir.join(spec));
-        static JS_EXT: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-        let stripped = JS_EXT.get_or_init(|| Regex::new(r"\.(m|c)?js$").unwrap()).replace(&base, "").to_string();
-        let mut cands = vec![base.clone()];
-        for e in EXTS {
-            cands.push(format!("{stripped}.{e}"));
-        }
-        for e in EXTS {
-            cands.push(format!("{stripped}/index.{e}"));
-        }
-        cands.into_iter().find_map(|c| self.by_path.get(&c).copied())
+        self.lookup(&normalize_path(&dir.join(spec)))
     }
 
     fn resolve_export(&mut self, file: usize, name: &str, depth: u8) -> Option<Sym> {
@@ -261,7 +307,7 @@ impl<'f> Linker<'f> {
                 }
                 match self.resolve_local(file, n, 0)? {
                     Sym::Node(i) => Some(i),
-                    s @ Sym::Class(..) => self.method_of(s, "constructor"),
+                    s @ Sym::Class(..) => self.method_of(s, "constructor").or_else(|| self.class_node(s)),
                     _ => None,
                 }
             }
@@ -328,6 +374,24 @@ impl<'f> Linker<'f> {
             return self.field_type(cf, &cname, field, depth + 1);
         }
         None
+    }
+
+    /// The node of a data-only class (DTO, entity).
+    fn class_node(&mut self, s: Sym) -> Option<usize> {
+        let Sym::Class(cf, cn) = s else { return None };
+        let i = self.files[cf].classes.get(&self.names[cn])?.node?;
+        Some(self.gid(cf, i))
+    }
+
+    /// What a NestJS decorator puts in front of a handler.
+    fn nest_deco(&mut self, file: usize, d: &Deco) -> Option<usize> {
+        match d {
+            Deco::Class(c @ Callee::Ident(n)) => match self.resolve_local(file, n, 0) {
+                Some(s @ Sym::Class(..)) => ["canActivate", "intercept", "transform", "use", "catch"].iter().find_map(|m| self.method_of(s, m)),
+                _ => self.resolve_callee(file, None, c),
+            },
+            Deco::Class(c) | Deco::Call(c) => self.resolve_callee(file, None, c),
+        }
     }
 
     /// For route mounting: the variable a reference points to (file, interned name).
@@ -413,7 +477,8 @@ pub fn build(files: &[FileFacts], texts: &[String], root: &str) -> Built {
     let file_of: Vec<String> = (0..total).map(|g| files[loc[g].0].rel.clone()).collect();
 
     // ---- express routes
-    let routes = express_routes(files, &mut lk, &kinds);
+    let mut routes = express_routes(files, &mut lk, &kinds);
+    routes.extend(nest_routes(files, &mut lk));
 
     // ---- trace
     let hubs = find_hubs(&calls, &layers, &names, &file_of);
@@ -646,9 +711,11 @@ fn express_routes(files: &[FileFacts], lk: &mut Linker, kinds: &[&str]) -> Vec<R
     let mut router_mw: HashMap<(usize, usize), Vec<(usize, u32, Vec<ChainItem>)>> = HashMap::new();
     let mut regs = vec![];
 
-    for (fi, f) in files.iter().enumerate() {
+    // Tests register throwaway routes and call `request.get('/x')`: never entry points.
+    for (fi, f) in files.iter().enumerate().filter(|(_, f)| !crate::query::is_test_file(&f.rel)) {
         for r in &f.registrations {
-            let key = lk.resolve_var(fi, &Callee::Ident(r.receiver.clone())).or_else(|| Some((fi, lk.intern(&format!("{}::{}", f.rel, r.receiver)))));
+            let resolved = lk.resolve_var(fi, &Callee::Ident(r.receiver.clone()));
+            let key = resolved.or_else(|| Some((fi, lk.intern(&format!("{}::{}", f.rel, r.receiver)))));
             if r.verb == "use" {
                 if let Some(prefix) = &r.path {
                     for a in &r.args {
@@ -669,7 +736,11 @@ fn express_routes(files: &[FileFacts], lk: &mut Linker, kinds: &[&str]) -> Vec<R
                     router_mw.entry(k).or_default().push((fi, r.pos, items));
                 }
             } else {
-                regs.push((fi, r, key));
+                // Is the receiver an Express app/router (created or typed as one, here or in
+                // the file it's imported from)? Otherwise `api.get('/users', opts)` from an HTTP
+                // client would look like a route.
+                let known = f.router_vars.contains(&r.receiver) || resolved.is_some_and(|(vf, v)| files[vf].router_vars.contains(&lk.names[v]));
+                regs.push((fi, r, key, known));
             }
         }
     }
@@ -685,8 +756,10 @@ fn express_routes(files: &[FileFacts], lk: &mut Linker, kinds: &[&str]) -> Vec<R
         }
     }
 
+    static ROUTER_NAME: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let router_name = ROUTER_NAME.get_or_init(|| Regex::new(r"(?i)^(app|server|routes?|router)$|(router|routes)$").unwrap());
     regs.into_iter()
-        .map(|(fi, r, key)| {
+        .filter_map(|(fi, r, key, known)| {
             let mut chain: Vec<ChainItem> = key
                 .and_then(|k| router_mw.get(&k))
                 .map(|list| {
@@ -696,16 +769,57 @@ fn express_routes(files: &[FileFacts], lk: &mut Linker, kinds: &[&str]) -> Vec<R
                         .collect()
                 })
                 .unwrap_or_default();
-            chain.extend(handler_items(fi, &r.args, lk, kinds));
-            Route {
+            let own = handler_items(fi, &r.args, lk, kinds);
+            // Unknown receiver: keep it only with an inline `(req, res) =>` handler, or a
+            // router-like name plus a handler that resolves to project code.
+            let plausible = r.req_res_inline || (router_name.is_match(&r.receiver) && own.iter().any(|i| kinds[i.node] != "object"));
+            if !(known || plausible) {
+                return None;
+            }
+            chain.extend(own);
+            Some(Route {
                 method: r.verb.to_uppercase(),
                 path: join_path(&full_prefix(key, &mounts, &mut HashSet::new()), r.path.as_deref().unwrap_or("/")),
                 file: files[fi].rel.clone(),
                 line: r.line,
                 chain,
-            }
+            })
         })
         .collect()
+}
+
+/// NestJS: `@Controller('users')` class + `@Get(':id')` method. The chain is
+/// class-level guards/interceptors, method-level ones, the input DTOs, then the handler.
+fn nest_routes(files: &[FileFacts], lk: &mut Linker) -> Vec<Route> {
+    let global = files.iter().find_map(|f| f.global_prefix.clone()).unwrap_or_default();
+    let mut out = vec![];
+    for (fi, f) in files.iter().enumerate() {
+        for r in &f.nest_routes {
+            let Some(handler) = lk.class_method(fi, &r.class, &r.method, 0) else { continue };
+            let ctrl = f.nest_controllers.iter().find(|c| c.class == r.class);
+            let mut chain = vec![];
+            for d in ctrl.map(|c| &c.decorators[..]).unwrap_or_default().iter().chain(&r.decorators) {
+                if let Some(g) = lk.nest_deco(fi, d) {
+                    chain.push(ChainItem { node: g, role: "middleware", depth: 0, inline: false });
+                }
+            }
+            for t in &r.inputs {
+                if let Some(g) = lk.resolve_type(fi, t, 0).and_then(|s| lk.class_node(s)) {
+                    chain.push(ChainItem { node: g, role: "arg", depth: 0, inline: false });
+                }
+            }
+            chain.push(ChainItem { node: handler, role: "handler", depth: 0, inline: false });
+            let prefix = join_path(&global, ctrl.and_then(|c| c.prefix.as_deref()).unwrap_or(""));
+            out.push(Route {
+                method: r.verb.to_uppercase(),
+                path: join_path(&prefix, r.path.as_deref().unwrap_or("")),
+                file: f.rel.clone(),
+                line: r.line,
+                chain,
+            });
+        }
+    }
+    out
 }
 
 fn flow_id(r: &Route, names: &[String], kinds: &[&str], taken: &mut HashSet<String>) -> String {

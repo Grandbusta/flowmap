@@ -50,6 +50,8 @@ pub struct Registration {
     pub args: Vec<ArgDesc>,
     pub pos: u32,
     pub line: u32,
+    /// An inline `(req, res) => ...` among the handlers: a route, whatever the receiver is.
+    pub req_res_inline: bool,
 }
 
 pub enum Import {
@@ -64,6 +66,38 @@ pub struct ClassInfo {
     pub fields: HashMap<String, String>,
     pub ctor: Option<usize>,
     pub extends: Option<String>,
+    /// Data-only class with decorated properties (a DTO or entity): the class itself is a node.
+    pub node: Option<usize>,
+}
+
+/// A decorator that can put code in front of a NestJS handler.
+#[derive(Clone, Debug)]
+pub enum Deco {
+    /// A class handed to `@UseGuards(...)`, `@UseInterceptors(...)`, `@UsePipes(...)`.
+    Class(Callee),
+    /// Any other decorator call, e.g. a project's own `@Authenticated()`.
+    Call(Callee),
+}
+
+/// `@Controller('users')` on a class.
+#[derive(Debug)]
+pub struct NestController {
+    pub class: String,
+    pub prefix: Option<String>,
+    pub decorators: Vec<Deco>,
+}
+
+/// `@Get(':id')` on a controller method.
+#[derive(Debug)]
+pub struct NestRoute {
+    pub class: String,
+    pub method: String,
+    pub verb: String,
+    pub path: Option<String>,
+    pub decorators: Vec<Deco>,
+    /// Types of `@Body()` / `@Query()` / `@Param()` parameters (DTOs).
+    pub inputs: Vec<String>,
+    pub line: u32,
 }
 
 pub struct RawNode {
@@ -106,12 +140,103 @@ pub struct FileFacts {
     pub module_vars: HashSet<String>,
     pub span_to_node: HashMap<u32, usize>,
     pub registrations: Vec<Registration>,
+    pub nest_controllers: Vec<NestController>,
+    pub nest_routes: Vec<NestRoute>,
+    /// `app.setGlobalPrefix('api')`
+    pub global_prefix: Option<String>,
+    /// Names bound to an Express app or router: `express()`, `Router()`, `express.Router()`,
+    /// or a parameter typed `Router` / `Express` / `Application`.
+    pub router_vars: HashSet<String>,
     /// Full text, for BM25 file terms.
     pub text_len: usize,
     pub parse_errors: usize,
 }
 
+const ROUTER_TYPES: &[&str] = &["Router", "IRouter", "Express", "Application"];
+
+/// `express()`, `Router()`, `express.Router()`, `Router({ mergeParams: true })`
+fn creates_router(e: &Expression) -> bool {
+    match unwrap_await(e) {
+        Expression::CallExpression(c) => matches!(to_callee(&c.callee), Some(Callee::Ident(n)) if n == "express" || n == "Router")
+            || matches!(to_callee(&c.callee), Some(Callee::Member(_, m)) if m == "Router"),
+        _ => false,
+    }
+}
+
+/// An inline handler with at least `(req, res)`, directly or inside a wrapper/array.
+fn has_req_res(e: &Expression) -> bool {
+    match e.get_inner_expression() {
+        Expression::ArrowFunctionExpression(a) => a.params.items.len() >= 2,
+        Expression::FunctionExpression(f) => f.params.items.len() >= 2,
+        Expression::CallExpression(c) => c.arguments.iter().filter_map(|a| a.as_expression()).any(has_req_res),
+        Expression::ArrayExpression(a) => a.elements.iter().filter_map(|e| e.as_expression()).any(has_req_res),
+        _ => false,
+    }
+}
+
 const REGISTRARS: &[&str] = &["get", "post", "put", "patch", "delete", "all", "options", "head", "use"];
+
+const NEST_VERBS: &[&str] = &["Get", "Post", "Put", "Patch", "Delete", "All", "Options", "Head", "Search"];
+const NEST_INPUTS: &[&str] = &["Body", "Query", "Param"];
+
+/// `@Name(args)` or `@Name` -> (callee, args)
+fn deco_parts<'b, 'a>(d: &'b Decorator<'a>) -> Option<(Callee, Vec<&'b Expression<'a>>)> {
+    match d.expression.get_inner_expression() {
+        Expression::CallExpression(c) => Some((to_callee(&c.callee)?, c.arguments.iter().filter_map(|a| a.as_expression()).collect())),
+        e => Some((to_callee(e)?, vec![])),
+    }
+}
+
+fn callee_name(c: &Callee) -> &str {
+    match c {
+        Callee::Ident(n) | Callee::Member(_, n) => n,
+        _ => "",
+    }
+}
+
+/// First path in `'users'`, `['a', 'b']` or `{ path: 'users' }`.
+fn deco_path(args: &[&Expression]) -> Option<String> {
+    match args.first()?.get_inner_expression() {
+        Expression::ArrayExpression(a) => a.elements.iter().filter_map(|e| e.as_expression()).find_map(string_value),
+        Expression::ObjectExpression(o) => o.properties.iter().find_map(|p| match p {
+            ObjectPropertyKind::ObjectProperty(p) if p.key.static_name().as_deref() == Some("path") => match p.value.get_inner_expression() {
+                Expression::ArrayExpression(a) => a.elements.iter().filter_map(|e| e.as_expression()).find_map(string_value),
+                v => string_value(v),
+            },
+            _ => None,
+        }),
+        e => string_value(e),
+    }
+}
+
+/// Decorators that may run code before a handler: guard/interceptor/pipe classes and
+/// any other decorator call (only those that resolve to project code end up in a flow).
+fn nest_decos(ds: &[Decorator]) -> Vec<Deco> {
+    let mut out = vec![];
+    for d in ds {
+        let Some((callee, args)) = deco_parts(d) else { continue };
+        let name = callee_name(&callee);
+        if NEST_VERBS.contains(&name) || name == "Controller" {
+            continue;
+        }
+        if matches!(name, "UseGuards" | "UseInterceptors" | "UsePipes" | "UseFilters") {
+            for a in args {
+                match a.get_inner_expression() {
+                    Expression::NewExpression(n) => {
+                        if let Expression::Identifier(id) = n.callee.get_inner_expression() {
+                            out.push(Deco::Class(Callee::Ident(id.name.to_string())));
+                        }
+                    }
+                    Expression::CallExpression(c) => out.extend(to_callee(&c.callee).map(Deco::Call)),
+                    e => out.extend(to_callee(e).map(Deco::Class)),
+                }
+            }
+        } else {
+            out.push(Deco::Call(callee));
+        }
+    }
+    out
+}
 
 fn ident_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
@@ -297,6 +422,9 @@ impl<'s> Ex<'s> {
             });
             for p in &params.items {
                 if let BindingPatternKind::BindingIdentifier(id) = &p.pattern.kind {
+                    if type_ref_name(&p.pattern.type_annotation).is_some_and(|t| ROUTER_TYPES.contains(&t.as_str())) {
+                        self.f.router_vars.insert(id.name.to_string());
+                    }
                     if let Some(t) = type_ref_name(&p.pattern.type_annotation) {
                         self.f.nodes[i].local_types.insert(id.name.to_string(), t);
                     }
@@ -454,9 +582,23 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
         if let Some(Expression::Identifier(s)) = it.super_class.as_ref().map(|e| e.get_inner_expression()) {
             info.extends = Some(s.name.to_string());
         }
-        self.class_stack.push(name);
+        for d in &it.decorators {
+            if let Some((c, args)) = deco_parts(d) {
+                if callee_name(&c) == "Controller" {
+                    self.f.nest_controllers.push(NestController { class: name.clone(), prefix: deco_path(&args), decorators: nest_decos(&it.decorators) });
+                }
+            }
+        }
+        self.class_stack.push(name.clone());
         walk::walk_class(self, it);
         self.class_stack.pop();
+        // DTOs and entities: no methods, decorated properties (`@IsEmail() email: string`).
+        let data_only = it.body.body.iter().all(|e| !matches!(e, ClassElement::MethodDefinition(m) if m.kind != MethodDefinitionKind::Constructor));
+        let decorated = it.body.body.iter().any(|e| matches!(e, ClassElement::PropertyDefinition(p) if !p.decorators.is_empty()));
+        if data_only && decorated && self.fn_stack.is_empty() {
+            let i = self.add_node(name.clone(), "class", it.span, it.span);
+            self.f.classes.entry(name).or_default().node = Some(i);
+        }
     }
 
     fn visit_method_definition(&mut self, it: &MethodDefinition<'a>) {
@@ -475,6 +617,30 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
                         self.f.classes.entry(cls.clone()).or_default().fields.insert(id.name.to_string(), t);
                     }
                 }
+            }
+        }
+        for d in &it.decorators {
+            let Some((c, args)) = deco_parts(d) else { continue };
+            let verb = callee_name(&c);
+            if NEST_VERBS.contains(&verb) {
+                let inputs = it
+                    .value
+                    .params
+                    .items
+                    .iter()
+                    .filter(|p| p.decorators.iter().any(|d| deco_parts(d).is_some_and(|(c, _)| NEST_INPUTS.contains(&callee_name(&c)))))
+                    .filter_map(|p| type_ref_name(&p.pattern.type_annotation))
+                    .collect();
+                self.f.nest_routes.push(NestRoute {
+                    class: cls.clone(),
+                    method: key.clone(),
+                    verb: verb.to_lowercase(),
+                    path: deco_path(&args),
+                    decorators: nest_decos(&it.decorators),
+                    inputs,
+                    line: self.line(it.span.start),
+                });
+                break;
             }
         }
         self.names.insert(it.value.span.start, (format!("{cls}.{key}"), "method", it.span));
@@ -518,6 +684,9 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
         };
         let name = id.name.to_string();
         let module_level = self.fn_stack.is_empty();
+        if it.init.as_ref().is_some_and(creates_router) || type_ref_name(&it.id.type_annotation).is_some_and(|t| ROUTER_TYPES.contains(&t.as_str())) {
+            self.f.router_vars.insert(name.clone());
+        }
         let ty = type_ref_name(&it.id.type_annotation).or_else(|| it.init.as_ref().and_then(new_class_name));
         if let Some(t) = ty {
             match self.fn_stack.last() {
@@ -622,15 +791,19 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
         // Express-style registration: recv.get('/path', ...handlers) / recv.use(...)
         if let Expression::StaticMemberExpression(m) = it.callee.get_inner_expression() {
             let verb = m.property.name.as_str();
+            if verb == "setGlobalPrefix" {
+                self.f.global_prefix = it.arguments.first().and_then(|a| a.as_expression()).and_then(string_value);
+            }
             if let (true, Expression::Identifier(recv)) = (REGISTRARS.contains(&verb), m.object.get_inner_expression()) {
                 let first = it.arguments.first().and_then(|a| a.as_expression()).and_then(string_value);
                 let ok = verb == "use" || first.as_deref().is_some_and(|p| p.starts_with('/'));
                 if ok {
                     let label = format!("{} {}", verb.to_uppercase(), first.clone().unwrap_or_default()).trim().to_string();
                     let rest: Vec<&Expression> = it.arguments.iter().filter_map(|a| a.as_expression()).skip(usize::from(first.is_some())).collect();
+                    let req_res_inline = rest.iter().any(|e| has_req_res(e));
                     let args = rest.into_iter().flat_map(|e| self.arg_desc(e, &label, 0)).collect();
                     let line = self.line(it.span.start);
-                    self.f.registrations.push(Registration { receiver: recv.name.to_string(), verb: verb.to_string(), path: first, args, pos: it.span.start, line });
+                    self.f.registrations.push(Registration { receiver: recv.name.to_string(), verb: verb.to_string(), path: first, args, pos: it.span.start, line, req_res_inline });
                 }
             }
         }
