@@ -117,6 +117,7 @@ fn main() -> Result<()> {
                 let round = |x: f64| (x * 100.0).round() / 100.0;
                 let out = json!({
                     "terms": r.terms,
+                    "signals": r.signals,
                     "editPoints": r.hotspots.iter().map(|h| json!({
                         "id": h.node.id, "file": h.node.file, "start": h.node.start, "end": h.node.end,
                         "signature": h.node.signature, "score": round(h.score),

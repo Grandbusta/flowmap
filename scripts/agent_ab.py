@@ -52,8 +52,9 @@ def workspace(repo: Path, parent: str, sub: str, dest: Path) -> Path:
     return root
 
 
-def run_arm(case: dict, arm: str, repo: Path, sub: str, work: Path, model: str, budget: float, max_turns: int, transcripts: Path | None = None) -> dict:
-    root = workspace(repo, case["parent"], sub, work / f"{case['sha']}-{arm.replace('+', '_')}")
+def run_arm(case: dict, arm: str, repo: Path, sub: str, work: Path, model: str, budget: float, max_turns: int, transcripts: Path | None = None, rep: int = 0) -> dict:
+    tag = f"{case['sha'][:9]}-{arm.replace('+', '_')}-r{rep}"
+    root = workspace(repo, case["parent"], sub, work / tag)
     tools = list(BASE_TOOLS)
     mcp = {"mcpServers": {}}
     settings = {}
@@ -85,7 +86,7 @@ def run_arm(case: dict, arm: str, repo: Path, sub: str, work: Path, model: str, 
 
     if transcripts:
         transcripts.mkdir(parents=True, exist_ok=True)
-        (transcripts / f"{case['sha'][:9]}-{arm.replace('+', '_')}.jsonl").write_text(proc.stdout)
+        (transcripts / f"{tag}.jsonl").write_text(proc.stdout)
     events = [json.loads(l) for l in proc.stdout.splitlines() if l.strip().startswith("{")]
     result = next((e for e in reversed(events) if e.get("type") == "result"), {})
     # Per model request: context tokens processed (input + cache) and output; tool calls in order.
@@ -113,6 +114,7 @@ def run_arm(case: dict, arm: str, repo: Path, sub: str, work: Path, model: str, 
         "sha": case["sha"],
         "query": case["query"],
         "arm": arm,
+        "rep": rep,
         "ok": proc.returncode == 0 and result.get("subtype") == "success" and not result.get("is_error"),
         "error": result.get("result") if result.get("is_error") else None,
         "subtype": result.get("subtype"),
@@ -161,32 +163,53 @@ def main():
     ap.add_argument("--arms", default=",".join(ARMS))
     ap.add_argument("--out", default="eval/results/agent-ab-pilot.json")
     ap.add_argument("--transcripts", help="folder to save each run's stream-json transcript")
+    ap.add_argument("--shas", help="comma-separated commit prefixes to run (default: the first --limit cases)")
+    ap.add_argument("--repeats", type=int, default=1, help="runs per case per arm (agent runs vary a lot)")
+    ap.add_argument("--max-total", type=float, default=35.0, help="stop starting new runs once this much USD is spent")
     a = ap.parse_args()
 
     preflight(a.model)
     repo = Path(a.repo).resolve()
-    cases = json.load(open(a.cases))[: a.limit]
+    cases = json.load(open(a.cases))
+    if a.shas:
+        want = [x.strip() for x in a.shas.split(",") if x.strip()]
+        cases = [c for c in cases if any(c["sha"].startswith(w) for w in want)]
+    else:
+        cases = cases[: a.limit]
     for c in cases:
         c["sha"] = sh("git", "-C", str(repo), "rev-parse", c["sha"]).strip()
         c["parent"] = sh("git", "-C", str(repo), "rev-parse", c["sha"] + "^").strip()
     arms = a.arms.split(",")
     work = Path(tempfile.mkdtemp(prefix="flowmap-ab-"))
-    jobs = [(c, arm) for c in cases for arm in arms]
+    # Interleave arms and repeats so a stopped run still has balanced, comparable data.
+    jobs = [(c, arm, rep) for rep in range(a.repeats) for c in cases for arm in arms]
     print(f"{len(cases)} cases x {len(arms)} arms = {len(jobs)} runs, model {a.model}, cap ${a.budget}/run, workspaces in {work}", file=sys.stderr)
 
-    results = []
-    def go(job):
-        c, arm = job
-        try:
-            r = run_arm(c, arm, repo, a.sub, work, a.model, a.budget, a.max_turns, Path(a.transcripts) if a.transcripts else None)
-        except Exception as e:  # keep going; record the failure
-            r = {"sha": c["sha"], "query": c["query"], "arm": arm, "ok": False, "error": repr(e)[:400]}
-        print(f"  {r['sha'][:9]} {arm:9} ok={r.get('ok')} hit={r.get('hit')} ${r.get('cost_usd')} tokens={r.get('tokens_processed')} tools={r.get('tool_calls')} find={r.get('used_find')}", file=sys.stderr)
-        return r
-    with ThreadPoolExecutor(a.jobs) as ex:
-        results = list(ex.map(go, jobs))
+    import threading
+    lock = threading.Lock()
+    results, spent = [], [0.0]
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(a.out).write_text(json.dumps(results, indent=2))
+
+    def go(job):
+        c, arm, rep = job
+        with lock:
+            if spent[0] >= a.max_total:
+                return None
+        try:
+            r = run_arm(c, arm, repo, a.sub, work, a.model, a.budget, a.max_turns, Path(a.transcripts) if a.transcripts else None, rep)
+        except Exception as e:  # keep going; record the failure
+            r = {"sha": c["sha"], "query": c["query"], "arm": arm, "rep": rep, "ok": False, "error": repr(e)[:400]}
+        with lock:
+            spent[0] += r.get("cost_usd") or 0
+            results.append(r)
+            Path(a.out).write_text(json.dumps(results, indent=2))  # save as we go
+            print(f"  [{len(results)}/{len(jobs)} ${spent[0]:.2f}] {r['sha'][:9]} {arm:9} r{rep} ok={r.get('ok')} hit={r.get('hit')} ${r.get('cost_usd')} tokens={r.get('tokens_processed')} tools={r.get('tool_calls')} find={r.get('used_find')}", file=sys.stderr, flush=True)
+        return r
+
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(go, jobs))
+    if spent[0] >= a.max_total:
+        print(f"stopped early: spent ${spent[0]:.2f} >= --max-total {a.max_total}", file=sys.stderr)
     shutil.rmtree(work, ignore_errors=True)
     print(f"wrote {a.out}", file=sys.stderr)
 

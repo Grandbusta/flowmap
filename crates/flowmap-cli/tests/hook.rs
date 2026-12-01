@@ -54,7 +54,7 @@ fn injects_context_for_a_code_task() {
     let v: Value = serde_json::from_str(&out).unwrap_or_else(|e| panic!("not JSON ({e}): {out:?}"));
     assert_eq!(v["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit");
     let ctx = v["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
-    assert!(ctx.starts_with("flowmap (automatic") && ctx.contains("isValidEmail"), "{ctx}");
+    assert!(ctx.starts_with("flowmap (automatic") && ctx.contains("isValidEmail") && ctx.contains("confirm it actually implements"), "{ctx}");
 
     // CLAUDE_PROJECT_DIR wins over the prompt's cwd.
     let (out, _) = hook(&input("fix the user email validation", Path::new("/")), &[("CLAUDE_PROJECT_DIR", root.to_str().unwrap())]);

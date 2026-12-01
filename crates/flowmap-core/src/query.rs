@@ -63,6 +63,29 @@ pub struct QueryResult<'a> {
     pub starred: HashSet<String>,
     /// Every node with a positive score, best first.
     pub ranked: Vec<ScoredNode<'a>>,
+    /// How sure the ranking is (scores are normalised per query, so they can't say).
+    pub signals: Signals,
+}
+
+/// Query-independent evidence about how trustworthy a result is. Used by the
+/// prompt hook to stay quiet when the best match is plausible but likely wrong.
+#[derive(Debug, Clone, Default, serde::Serialize)]
+pub struct Signals {
+    /// Number of normalised query terms.
+    pub terms: usize,
+    /// Best raw (un-normalised) symbol-name score, and best raw BM25 file score.
+    pub max_name_raw: f64,
+    pub max_file_raw: f64,
+    /// Share of query terms the top edit point matches (name, concerns or body).
+    pub top_cover: f64,
+    /// Share of query terms matched by any of the edit points.
+    pub union_cover: f64,
+    /// Top edit point's score over the second's (how clearly it wins).
+    pub margin: f64,
+    /// Rank of the top edit point's file in the BM25 file ranking (1 = best), or 0 if absent.
+    pub top_file_bm25_rank: usize,
+    /// Distinct files among the edit points.
+    pub hotspot_files: usize,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -297,5 +320,29 @@ pub fn run_query<'a>(index: &'a FeatureIndex, query: &str, opts: QueryOptions) -
     }
     let starred = hotspots.iter().map(|h| h.node.id.clone()).collect();
 
-    QueryResult { query: query.to_string(), terms: q, hotspots, flows, starred, ranked }
+    let signals = {
+        let qn = q.len().max(1) as f64;
+        let mut union: HashSet<&String> = HashSet::new();
+        for h in &hotspots {
+            union.extend(h.matched.iter());
+        }
+        let mut bm: Vec<(&String, &f64)> = file_scores.iter().collect();
+        bm.sort_by(|a, b| b.1.total_cmp(a.1).then_with(|| a.0.cmp(b.0)));
+        let top_file = hotspots.first().map(|h| h.node.file.as_str());
+        Signals {
+            terms: q.len(),
+            max_name_raw: if max_name > 1e-9 { max_name } else { 0.0 },
+            max_file_raw: if max_file > 1e-9 { max_file } else { 0.0 },
+            top_cover: hotspots.first().map_or(0.0, |h| h.matched.len() as f64 / qn),
+            union_cover: union.len() as f64 / qn,
+            margin: match (hotspots.first(), hotspots.get(1)) {
+                (Some(a), Some(b)) if b.score > 0.0 => a.score / b.score,
+                (Some(_), _) => 10.0,
+                _ => 0.0,
+            },
+            top_file_bm25_rank: top_file.and_then(|f| bm.iter().position(|(k, _)| k.as_str() == f)).map_or(0, |i| i + 1),
+            hotspot_files: hotspots.iter().map(|h| h.node.file.as_str()).collect::<HashSet<_>>().len(),
+        }
+    };
+    QueryResult { query: query.to_string(), terms: q, hotspots, flows, starred, ranked, signals }
 }

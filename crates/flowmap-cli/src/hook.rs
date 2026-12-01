@@ -24,9 +24,16 @@ use std::path::{Path, PathBuf};
 const PROJECT_MARKERS: &[&str] = &["package.json", "tsconfig.json", "jsconfig.json", "deno.json"];
 const MAX_FILES: usize = 20_000;
 
-const PREAMBLE: &str = "flowmap (automatic, from a code index of this repo): likely starting points for this request. \
-These are pointers from static analysis, not verified facts: read the spans before relying on them. \
-The flowmap tools `expand`, `who_uses` and `show_flow` give more detail.";
+// Wording matters: in an agent A/B, unhedged pointers were sometimes edited
+// without checking (plausible-but-wrong match -> wrong file), while the same
+// pointers returned by the `find` tool were verified first. Measured on
+// Directus, about 1 in 4 injected results did not contain the right file.
+const PREAMBLE: &str = "flowmap (automatic, from a static index of this repo): candidate starting points for this request. \
+They are usually right but not always: about 1 in 4 times the best match is plausible but wrong. \
+Before editing a candidate, confirm it actually implements the behaviour the request describes \
+(read it, and search for the request's key terms if unsure); if none fits, ignore these and explore as you normally would.";
+
+const EPILOGUE: &str = "(Candidates only. `expand`, `who_uses` and `show_flow` give more detail on any of them.)";
 
 pub const CONFIG_SNIPPET: &str = r#"{
   "hooks": {
@@ -105,7 +112,7 @@ pub fn decide(prompt: &str, index: &FeatureIndex) -> Decision {
     if !confident {
         return Decision::Skip("weak match");
     }
-    Decision::Inject(format!("{PREAMBLE}\n\n{}", format_query(index, &r)))
+    Decision::Inject(format!("{PREAMBLE}\n\n{}\n\n{EPILOGUE}", format_query(index, &r)))
 }
 
 fn debug(msg: &str) {

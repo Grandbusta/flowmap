@@ -27,7 +27,7 @@ claude mcp add flowmap -- flowmap mcp --root .
 
 That's it: ask Claude for changes as usual. It reads the index first (`find`), then only the spans it points to.
 
-**4. Optional: automatic context.** Let flowmap add the likely starting points to your prompts before Claude even starts (see [Automatic context](#automatic-context-hook)):
+**4. Recommended: automatic context.** Let flowmap add candidate starting points to your prompts before Claude starts. In a real-agent A/B this is where the savings came from; the MCP tools alone made no measurable difference (see [Automatic context](#automatic-context-hook)):
 
 ```bash
 flowmap hook --print-config     # paste into .claude/settings.json
@@ -69,7 +69,9 @@ Symbols can be ids from `find` (`src/services/users.ts#UsersService.updateOne`),
 
 ## Automatic context (hook)
 
-*Experimental.* With MCP, the agent still has to decide to call `find`. The hook removes that step: Claude Code runs `flowmap hook` on every prompt, and when the prompt looks like a code task with a confident match, flowmap adds the edit points and the top flow (~800 tokens) to the prompt's context. For anything else (chat, slash commands, `commit and push`, `run the tests`, general questions) it adds nothing.
+Claude Code runs `flowmap hook` on every prompt. When the prompt looks like a code task with a matching symbol, flowmap adds the candidate edit points and the top flow (~800 tokens) to the prompt's context, framed as candidates to confirm before editing. For anything else (chat, slash commands, `commit and push`, `run the tests`, general questions) it adds nothing.
+
+Why a hook and not just the MCP tools: in the [agent A/B](#with-a-real-agent), pointers returned by the `find` tool were treated as a hint and the agent explored as much as without them; the same pointers arriving with the prompt changed its plan.
 
 Enable it per project in `.claude/settings.json` (or `~/.claude/settings.json` for every project):
 
@@ -85,7 +87,9 @@ Enable it per project in `.claude/settings.json` (or `~/.claude/settings.json` f
 
 It only runs in folders with a `package.json`/`tsconfig.json`/`jsconfig.json`, never blocks or fails a prompt, and takes ~50 ms with a saved index. `FLOWMAP_HOOK=off` disables it; `FLOWMAP_HOOK_DEBUG=1` logs each decision to stderr.
 
-On Directus (1,300 files): it fired on 92% of 120 real commit messages, and in ~70% of those the injected edit points included a file the commit actually changed. It stayed silent on 30/30 workflow and chat prompts it was tuned on, and on 21/25 unseen ones; the misses were repo-maintenance requests like "delete node_modules".
+On Directus (1,300 files): it fired on 92% of 120 real commit messages, and in ~70–75% of those the injected edit points included a file the commit actually changed. It stayed silent on 30/30 workflow and chat prompts it was tuned on, and on 21/25 unseen ones; the misses were repo-maintenance requests like "delete node_modules".
+
+The wording is deliberately hedged ("about 1 in 4 times the best match is plausible but wrong; confirm before editing"). With plainer wording, a wrong-but-plausible pointer sometimes got edited without checking. Confidence signals (`flowmap find --json` → `signals`) separate right from wrong matches only moderately (AUC ≈ 0.7), so the hook doesn't try to silence itself on them.
 
 ## Other ways to install
 
@@ -181,6 +185,27 @@ Directus `api/`, history pinned at `be1c30679`:
 \* median over cases every system reached within 10 reads; flowmap = its own output plus each pointed-at span read in order, BM25 = whole files read in order.
 
 On unseen commits, hybrid ranking finds the changed file about as often as BM25 (a few points is 2–3 commits, not significant at n=60) but gets there with **~35–40% fewer tokens**, because it points at function-sized spans; in over half of commits a top-5 edit point overlaps the exact lines that changed.
+
+### With a real agent
+
+`scripts/agent_ab.py` runs headless Claude Code (Sonnet) on real commits in three arms — no flowmap, MCP tools only, MCP + hook — each in an isolated copy of the parent commit with a fresh git history, only flowmap's MCP server, an explicit tool allowlist and a per-run budget. `scripts/ab_report.py` compares arms per commit (paired) with bootstrap 95% intervals.
+
+30 held-out Directus commits × 3 arms × 2 repeats (180 runs, $21), changes vs no flowmap on the same commit:
+
+| | MCP only | MCP + hook |
+|---|---|---|
+| **flowmap's top 5 had a changed file (20 commits)** | | |
+| cost per task | +1% [−7, +9] | **−8% [−16, −1]** |
+| tokens before the first edit | −4% [−18, +10] | **−34% [−46, −23]** |
+| tool calls | −2% [−14, +12] | **−23% [−35, −10]** |
+| right file edited | −2 pts | +10 pts [0, +25] |
+| **it did not (10 commits)** | | |
+| cost per task | +4% | +2% |
+| right file edited | 0 pts | −20 pts [−50, 0] |
+
+Follow-up with the hedged hook wording (20 of those commits × 2 runs, $4): on right-pointer commits it kept the savings (tokens before first edit −35% [−50, −21], tool calls −27% [−41, −13], cost −6% [−15, +1]); on wrong-pointer commits the quality loss halved to −10 pts [−30, 0] and tool calls fell 20%. The remaining loss is one commit where the agent checked the pointer and still chose it, making a plausible fix in a different file from the real one.
+
+Takeaways: the hook pays off when retrieval is right, so retrieval quality is the main lever; most of a run's cost is the fixed context re-read each turn, so cost falls less than exploration; one codebase, one model, small n.
 
 ## Develop
 
