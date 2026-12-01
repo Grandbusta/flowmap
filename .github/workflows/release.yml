@@ -15,9 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Both macOS targets share one runner: macOS runners are scarce, and a
-          # second macOS job can wait in the queue until it is cancelled.
-          - { name: macos,         os: macos-latest,     targets: "aarch64-apple-darwin x86_64-apple-darwin", native: aarch64-apple-darwin }
+          # Both macOS targets share one Intel runner, cross-compiling the Apple-silicon
+          # build: GitHub's arm64 macOS runners are capacity-limited and twice left a
+          # release job queued until it was cancelled.
+          - { name: macos,         os: macos-15-intel,   targets: "x86_64-apple-darwin aarch64-apple-darwin", native: x86_64-apple-darwin }
           - { name: linux-x86_64,  os: ubuntu-24.04,     targets: x86_64-unknown-linux-musl,  native: x86_64-unknown-linux-musl }
           - { name: linux-aarch64, os: ubuntu-24.04-arm, targets: aarch64-unknown-linux-musl, native: aarch64-unknown-linux-musl }
           - { name: windows,       os: windows-latest,   targets: x86_64-pc-windows-msvc,     native: x86_64-pc-windows-msvc }
