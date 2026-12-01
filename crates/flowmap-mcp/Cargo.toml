@@ -1,0 +1,12 @@
+[package]
+name = "flowmap-mcp"
+description = "MCP (Model Context Protocol) server exposing flowmap to coding agents"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+flowmap-core = { path = "../flowmap-core" }
+serde_json.workspace = true

@@ -47,10 +47,33 @@ pub struct BuildStats {
     pub parse_errors: usize,
 }
 
+/// The folder that gets indexed: `root/src` when it exists (where application code lives), else `root`.
+pub fn scan_dir(root: &Path) -> PathBuf {
+    if root.join("src").is_dir() { root.join("src") } else { root.to_path_buf() }
+}
+
+/// Cheap change detector for the indexed files: file count, total size and
+/// newest modification time. A few ms even on large repos, so a long-running
+/// server can check it before every request instead of watching the filesystem.
+pub fn fingerprint(root: &Path) -> (usize, u64, u128) {
+    let files = source_files(&scan_dir(root));
+    let mut size = 0;
+    let mut newest = 0;
+    for f in &files {
+        if let Ok(m) = std::fs::metadata(f) {
+            size += m.len();
+            if let Ok(t) = m.modified().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).map_err(std::io::Error::other)) {
+                newest = newest.max(t.as_nanos());
+            }
+        }
+    }
+    (files.len(), size, newest)
+}
+
 /// Index `root`. Scans `root/src` when it exists (where application code lives), else `root`.
 pub fn build_index(root: &Path) -> Result<(FeatureIndex, BuildStats)> {
     let root = root.canonicalize().with_context(|| format!("no such directory: {}", root.display()))?;
-    let scan = if root.join("src").is_dir() { root.join("src") } else { root.clone() };
+    let scan = scan_dir(&root);
 
     let t0 = Instant::now();
     let paths = source_files(&scan);
@@ -97,10 +120,18 @@ pub fn load_index(root: &Path) -> Result<Option<FeatureIndex>> {
     }
 }
 
-/// Load the saved index, or build and save one.
+/// Load the saved index if it is newer than every indexed source file;
+/// otherwise build and save a fresh one.
 pub fn get_index(root: &Path) -> Result<FeatureIndex> {
-    if let Some(ix) = load_index(root)? {
-        return Ok(ix);
+    let saved_at = std::fs::metadata(index_path(root)).and_then(|m| m.modified()).ok();
+    let newest_source = fingerprint(root).2;
+    let fresh = saved_at
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .is_some_and(|t| t.as_nanos() >= newest_source);
+    if fresh {
+        if let Some(ix) = load_index(root)? {
+            return Ok(ix);
+        }
     }
     let (ix, _) = build_index(root)?;
     save_index(root, &ix)?;

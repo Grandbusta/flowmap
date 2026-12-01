@@ -14,3 +14,4 @@ path = "src/main.rs"
 anyhow.workspace = true
 flowmap-core = { path = "../flowmap-core" }
 serde_json.workspace = true
+flowmap-mcp = { path = "../flowmap-mcp" }

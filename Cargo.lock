@@ -122,6 +122,7 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "flowmap-core",
+ "flowmap-mcp",
  "serde_json",
 ]
 
@@ -152,6 +153,15 @@ dependencies = [
  "rayon",
  "regex",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "flowmap-mcp"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "flowmap-core",
  "serde_json",
 ]
 

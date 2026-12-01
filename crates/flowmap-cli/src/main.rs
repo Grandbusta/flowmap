@@ -3,6 +3,7 @@
 use anyhow::{Result, bail};
 use flowmap_core::build::{build_index, get_index, save_index};
 use flowmap_core::format::{approx_tokens, format_flow, format_flow_list, format_query};
+use flowmap_core::navigate::{Lookup, format_expand, format_lookup_failure, format_who_uses, lookup};
 use flowmap_core::query::{QueryOptions, RANKERS, run_query};
 use serde_json::json;
 use std::collections::HashSet;
@@ -16,7 +17,12 @@ const USAGE: &str = "flowmap — map feature flows so agents read only what a ta
   flowmap find \"<task>\" [--root DIR] [--json] [--top N] [--ranker NAME]
                                         where to start for a task
   flowmap show <flowId> [--root DIR]         full flow skeleton
+  flowmap expand <symbol> [--root DIR] [--no-code]
+                                        a symbol's signature, callees, callers and code
+  flowmap who-uses <symbol> [--root DIR] [--depth N]
+                                        callers and flows a change would affect
   flowmap stats [--root DIR]                 index size and token estimates
+  flowmap mcp [--root DIR]                   serve the tools above over MCP (stdio)
 
 rankers: names, hybrid (default), hybrid-file";
 
@@ -26,10 +32,12 @@ struct Args {
     json: bool,
     top: Option<usize>,
     ranker: String,
+    depth: usize,
+    code: bool,
 }
 
 fn parse_args() -> Result<Args> {
-    let mut a = Args { positional: vec![], root: PathBuf::from("."), json: false, top: None, ranker: "hybrid".into() };
+    let mut a = Args { positional: vec![], root: PathBuf::from("."), json: false, top: None, ranker: "hybrid".into(), depth: 2, code: true };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -37,6 +45,8 @@ fn parse_args() -> Result<Args> {
             "--json" => a.json = true,
             "--top" => a.top = it.next().and_then(|v| v.parse().ok()),
             "--ranker" => a.ranker = it.next().unwrap_or_default(),
+            "--depth" => a.depth = it.next().and_then(|v| v.parse().ok()).unwrap_or(2),
+            "--no-code" => a.code = false,
             "-h" | "--help" => a.positional = vec!["help".into()],
             _ => a.positional.push(arg),
         }
@@ -111,6 +121,16 @@ fn main() -> Result<()> {
                 None => println!("No flow \"{id}\". Try: flowmap flows"),
             }
         }
+        "expand" | "who-uses" => {
+            let index = get_index(&a.root)?;
+            let q = rest.join(" ");
+            match lookup(&index, &q) {
+                Lookup::Found(n) if cmd == "expand" => println!("{}", format_expand(&index, &a.root.canonicalize()?, n, a.code, 80)),
+                Lookup::Found(n) => println!("{}", format_who_uses(&index, n, a.depth.clamp(1, 6))),
+                other => println!("{}", format_lookup_failure(&q, &other)),
+            }
+        }
+        "mcp" => flowmap_mcp::serve(&a.root)?,
         "stats" => {
             let index = get_index(&a.root)?;
             let list = format_flow_list(&index);

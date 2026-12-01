@@ -11,6 +11,7 @@ pub mod classify;
 pub mod extract;
 pub mod format;
 pub mod model;
+pub mod navigate;
 pub mod query;
 pub mod resolve;
 pub mod text;

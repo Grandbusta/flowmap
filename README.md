@@ -32,10 +32,34 @@ cargo build --release
 ./target/release/flowmap flows --root path/to/repo        # one line per flow (~10 tokens each)
 ./target/release/flowmap find "<task>" --root path/to/repo [--json] [--top N] [--ranker names|hybrid|hybrid-file]
 ./target/release/flowmap show users.update --root path/to/repo
+./target/release/flowmap expand UserService.updateProfile --root path/to/repo [--no-code]
+./target/release/flowmap who-uses isValidEmail --root path/to/repo [--depth N]
 ./target/release/flowmap stats --root path/to/repo
 ```
 
 Try it on the bundled fixture: `flowmap find "orders can be cancelled by other users" --root fixtures/express-app`.
+
+Commands reuse the saved index while it is newer than every source file and rebuild it otherwise.
+
+## Use it from a coding agent (MCP)
+
+`flowmap mcp` serves the same features as [MCP](https://modelcontextprotocol.io) tools over stdio. Register it with Claude Code from the repo you want mapped:
+
+```bash
+claude mcp add flowmap -- /absolute/path/to/flowmap mcp --root .
+```
+
+Any other MCP client: command `flowmap`, arguments `mcp --root <repo>`.
+
+| Tool | What it returns |
+|---|---|
+| `find(task)` | Edit points (file:line + signature) and the flows they sit on, for a task in plain words. The server's instructions tell the agent to call this first. |
+| `expand(symbol)` | One symbol in context: signature, layer, flows, callees, callers and its numbered source lines (`include_code`, `max_lines`). |
+| `who_uses(symbol, depth)` | Callers up to `depth` levels and every flow that reaches the symbol: what a change could break. |
+| `show_flow(id)` | The full ordered skeleton of one flow. |
+| `list_flows(filter)` | Every flow, one line each. |
+
+Symbols can be ids from `find` (`src/services/users.ts#UsersService.updateOne`), qualified names (`UsersService.updateOne`) or bare names; ambiguous or inherited names come back as a list of candidates. The index is kept in memory and rebuilt automatically when indexed files change (a fingerprint check of a few ms per call; a rebuild is ~0.35 s on a 1,300-file API).
 
 ## Layout
 
@@ -43,6 +67,7 @@ Try it on the bundled fixture: `flowmap find "orders can be cancelled by other u
 crates/
   flowmap-core/   library: extract → resolve/trace → index model → query → format
   flowmap-cli/    the `flowmap` binary
+  flowmap-mcp/    MCP server behind `flowmap mcp`
   flowmap-eval/   `flowmap-eval`: git-history replay evaluation
 fixtures/express-app/   small Express + TS app used by tests and demos
 eval/                   cloned repos and results (git-ignored)
@@ -60,6 +85,8 @@ eval/                   cloned repos and results (git-ignored)
 | Normalise | `flowmap-core/src/text.rs` | camelCase/path splitting, light stemming, synonym groups (`validation`≈`validator`≈`schema`, `cancel`≈`delete`, `401`→`auth`), applied identically to code and queries. |
 | Query | `flowmap-core/src/query.rs` | Hybrid score per symbol: IDF-weighted name/concern match + BM25 of the symbol's file (term counts stored in the index) + how many query words the body uses within that file. Max 2 edit points per file; flows ranked by the best symbols they contain. |
 | Format | `flowmap-core/src/format.rs` | Top flow in full; lower flows collapsed to the entry chain plus the path to each ★. |
+| Navigate | `flowmap-core/src/navigate.rs` | Symbol lookup by id, qualified or bare name; reverse call graph for callers; `expand` and `who_uses` views. |
+| Serve | `flowmap-mcp/src/lib.rs` | MCP over stdio (JSON-RPC 2.0): `initialize`, `ping`, `tools/list`, `tools/call`; in-memory index refreshed when sources change. |
 
 ### Call resolution without a type checker
 
@@ -119,5 +146,6 @@ FLOWMAP_BLESS=1 cargo test -p flowmap-core --release --test golden
 - **Flows don't help ranking yet** — hit rates are similar on and off traced flows; their value today is the ordered chain in the output.
 - **Express only** — next adapters: NestJS decorators, Next.js route files, tRPC, queue consumers, cron. `router.route('/x').get()` chains aren't handled.
 - **Deep flows** — tracing can still wander into cross-cutting checks (e.g. license checks); stop at domain-layer boundaries.
-- **No incremental re-index** (fast enough to rebuild for now) and **no MCP server** yet — planned tools: `find_flow`, `show_flow`, `expand(node)`, `who_uses(symbol)`.
+- **Full re-index on change** — fast enough today (~0.35 s); incremental indexing only if larger repos need it.
+- **Inherited methods** — `Class.method` for a method defined on a base class resolves to a candidate list, not the base method directly.
 - **Eval measures pointing, not agents** — the token model is a proxy; a real agent A/B (same task with/without flowmap) is the stronger test.
