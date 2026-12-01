@@ -171,8 +171,13 @@ pub struct FileFacts {
     pub mounts: Vec<Mount>,
     /// `server.decorate("services", { project: projectService })`: (name, key, value identifier, enclosing node)
     pub decorations: Vec<(String, String, String, Option<usize>)>,
+    /// `middleware.ts`: the exported `middleware` function's local name and its `config.matcher`
+    /// strings (applied to Next.js routes only when every matcher is a plain path pattern).
+    pub next_middleware: Option<(String, Vec<String>)>,
     /// `app.setGlobalPrefix('api')`
     pub global_prefix: Option<String>,
+    /// `new Router({ prefix: '/api' })`: router variable -> its own prefix
+    pub router_prefixes: HashMap<String, String>,
     /// Names bound to an Express app or router: `express()`, `Router()`, `express.Router()`,
     /// or a parameter typed `Router` / `Express` / `Application`.
     pub router_vars: HashSet<String>,
@@ -188,12 +193,41 @@ fn is_router_type(t: &str) -> bool {
     ROUTER_TYPES.contains(&t) || t.starts_with("Fastify")
 }
 
-/// `express()`, `Router()`, `express.Router()`, `Router({ mergeParams: true })`
+const ROUTER_CLASSES: &[&str] = &["Hono", "OpenAPIHono", "Router", "KoaRouter", "Koa"];
+
+/// `express()`, `Router()`, `express.Router()`, `Router({ mergeParams: true })`, `new Hono()`,
+/// `new Router({ prefix })` (koa-router), `new Hono().basePath('/api')`
 fn creates_router(e: &Expression) -> bool {
     match unwrap_await(e) {
-        Expression::CallExpression(c) => matches!(to_callee(&c.callee), Some(Callee::Ident(n)) if n == "express" || n == "Router")
-            || matches!(to_callee(&c.callee), Some(Callee::Member(_, m) | Callee::CallMember(_, m)) if m == "Router"),
+        Expression::CallExpression(c) => {
+            matches!(to_callee(&c.callee), Some(Callee::Ident(n)) if n == "express" || n == "Router")
+                || matches!(to_callee(&c.callee), Some(Callee::Member(_, m) | Callee::CallMember(_, m)) if m == "Router")
+                // new Hono().basePath('/api')
+                || matches!(c.callee.get_inner_expression(), Expression::StaticMemberExpression(m) if m.property.name == "basePath" && creates_router(&m.object))
+        }
+        Expression::NewExpression(n) => matches!(n.callee.get_inner_expression(), Expression::Identifier(id) if ROUTER_CLASSES.contains(&id.name.as_str())),
         _ => false,
+    }
+}
+
+/// A router's own prefix: `new Router({ prefix: '/api' })`, `new Hono().basePath('/api')`
+fn router_prefix(e: &Expression) -> Option<String> {
+    match unwrap_await(e) {
+        Expression::NewExpression(n) => match n.arguments.first().and_then(|a| a.as_expression()).map(|e| e.get_inner_expression()) {
+            Some(Expression::ObjectExpression(o)) => o.properties.iter().find_map(|p| match p {
+                ObjectPropertyKind::ObjectProperty(p) if p.key.static_name().as_deref() == Some("prefix") => string_value(p.value.get_inner_expression()),
+                _ => None,
+            }),
+            _ => None,
+        },
+        Expression::CallExpression(c) => match c.callee.get_inner_expression() {
+            Expression::StaticMemberExpression(m) if m.property.name == "basePath" => {
+                let own = c.arguments.first().and_then(|a| a.as_expression()).and_then(string_value).unwrap_or_default();
+                Some(format!("{}/{}", router_prefix(&m.object).unwrap_or_default(), own))
+            }
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -209,6 +243,74 @@ fn has_req_res(e: &Expression) -> bool {
 }
 
 const REGISTRARS: &[&str] = &["get", "post", "put", "patch", "delete", "all", "options", "head", "use"];
+
+const HTTP_METHODS: &[&str] = &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+
+/// What a file is to Next.js, from its path.
+#[derive(Clone, Debug, PartialEq)]
+enum NextFile {
+    /// `app/**/route.ts`: exported GET/POST/... handlers
+    AppRoute(String),
+    /// `pages/api/**.ts`: the default export, methods from `req.method` checks
+    PagesApi(String),
+    Middleware,
+    None,
+}
+
+/// `(marketing)/users/[id]/[...slug]` -> `/users/:id/:slug*`
+fn next_path(dir: &str) -> String {
+    let segs: Vec<String> = dir
+        .split('/')
+        .filter(|s| !s.is_empty() && !(s.starts_with('(') && s.ends_with(')')) && !s.starts_with('@'))
+        .map(|s| {
+            if let Some(n) = s.strip_prefix("[[...").and_then(|x| x.strip_suffix("]]")) {
+                format!(":{n}*")
+            } else if let Some(n) = s.strip_prefix("[...").and_then(|x| x.strip_suffix(']')) {
+                format!(":{n}*")
+            } else if let Some(n) = s.strip_prefix('[').and_then(|x| x.strip_suffix(']')) {
+                format!(":{n}")
+            } else {
+                s.to_string()
+            }
+        })
+        .collect();
+    format!("/{}", segs.join("/"))
+}
+
+fn next_file(rel: &str) -> NextFile {
+    static R: OnceLock<(Regex, Regex, Regex)> = OnceLock::new();
+    let (app, pages, mw) = R.get_or_init(|| {
+        (
+            Regex::new(r"(?:^|/)app/((?:.*/)?)route\.(?:ts|tsx|js|jsx|mts|mjs)$").unwrap(),
+            Regex::new(r"(?:^|/)pages/(api(?:/.*)?)\.(?:ts|tsx|js|jsx|mts|mjs)$").unwrap(),
+            Regex::new(r"^(?:src/)?middleware\.(?:ts|js|mts|mjs)$").unwrap(),
+        )
+    });
+    if let Some(c) = app.captures(rel) {
+        return NextFile::AppRoute(next_path(&c[1]));
+    }
+    if let Some(c) = pages.captures(rel) {
+        let p = c[1].strip_suffix("/index").or_else(|| c[1].strip_suffix("index")).unwrap_or(&c[1]);
+        return NextFile::PagesApi(next_path(p));
+    }
+    if mw.is_match(rel) {
+        return NextFile::Middleware;
+    }
+    NextFile::None
+}
+
+/// Methods a Pages Router handler accepts: `req.method === "POST"`, `case "GET":`; else ALL.
+fn pages_methods(src: &str) -> Vec<String> {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let re = R.get_or_init(|| Regex::new(r#"(?:method\s*[!=]==?\s*|case\s+|includes\(\s*)["'`](GET|POST|PUT|PATCH|DELETE)["'`]|\[\s*["'`](GET|POST|PUT|PATCH|DELETE)["'`]"#).unwrap());
+    let mut out: Vec<String> = re.captures_iter(src).map(|c| c.get(1).or(c.get(2)).unwrap().as_str().to_lowercase()).collect();
+    out.sort();
+    out.dedup();
+    if out.is_empty() {
+        out.push("all".into());
+    }
+    out
+}
 
 const NEST_VERBS: &[&str] = &["Get", "Post", "Put", "Patch", "Delete", "All", "Options", "Head", "Search"];
 const NEST_INPUTS: &[&str] = &["Body", "Query", "Param"];
@@ -408,6 +510,9 @@ struct Ex<'s> {
     route_cb: HashMap<u32, String>,
     /// `const Users = module.exports`: assignments to `Users.x` export `x`.
     exports_alias: HashSet<String>,
+    next: NextFile,
+    /// `'use server'` at the top: every exported function is a server action (an entry point).
+    server_actions: bool,
     /// Parameters of top-level functions: `module.exports = function (User) { User.x = ... }`
     /// adds `x` to the module it is applied to (`require('./data')(User)`).
     top_params: HashSet<String>,
@@ -553,6 +658,39 @@ impl<'s> Ex<'s> {
         }
     }
 
+    /// A Next.js entry point (route handler or server action) as a registration on `__next`.
+    fn next_entry(&mut self, verb: &str, path: &str, args: Vec<ArgDesc>, pos: u32) {
+        let line = self.line(pos);
+        self.f.router_vars.insert("__next".into());
+        self.f.registrations.push(Registration { receiver: "__next".into(), verb: verb.to_string(), path: Some(path.to_string()), args, pos, line, req_res_inline: true, scope: None });
+    }
+
+    /// An exported name in a Next.js file: a route handler (`GET`, ...) or a server action.
+    fn next_export(&mut self, exported: &str, value: Option<&Expression>, local: &str, pos: u32) {
+        let entry = match &self.next {
+            NextFile::AppRoute(path) if HTTP_METHODS.contains(&exported) => Some((exported.to_lowercase(), path.clone())),
+            _ if self.server_actions => Some(("action".to_string(), exported.to_string())),
+            _ => None,
+        };
+        let Some((verb, path)) = entry else { return };
+        // a server action is a function, or a wrapper around one (`actionClient.action(async ...)`)
+        fn wraps_fn(e: &Expression) -> bool {
+            match e.get_inner_expression() {
+                Expression::CallExpression(c) => c.arguments.iter().filter_map(|a| a.as_expression()).any(|a| is_fn(a) || wraps_fn(a)),
+                e => is_fn(e),
+            }
+        }
+        if verb == "action" && value.is_some_and(|e| !wraps_fn(e)) {
+            return;
+        }
+        let label = format!("{} {path}", verb.to_uppercase());
+        let args = match value {
+            Some(e) if !is_fn(e) => self.arg_desc(e, &label, 0),
+            _ => vec![ArgDesc::Ref(Callee::Ident(local.to_string()))],
+        };
+        self.next_entry(&verb, &path, args, pos);
+    }
+
     /// The innermost enclosing function that has `name` as a parameter.
     fn param_scope(&self, name: &str) -> Option<usize> {
         self.fn_stack.iter().rev().copied().find(|&i| self.f.nodes[i].params.iter().any(|p| p == name))
@@ -657,6 +795,52 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
     }
 
     fn visit_export_named_declaration(&mut self, it: &ExportNamedDeclaration<'a>) {
+        if self.next != NextFile::None || self.server_actions {
+            match &it.declaration {
+                Some(Declaration::FunctionDeclaration(f)) => {
+                    if let Some(id) = &f.id {
+                        let n = id.name.to_string();
+                        if self.next == NextFile::Middleware && n == "middleware" {
+                            self.f.next_middleware.get_or_insert_with(|| (n.clone(), vec![])).0 = n.clone();
+                        }
+                        self.next_export(&n, None, &n, it.span.start);
+                    }
+                }
+                Some(Declaration::VariableDeclaration(v)) => {
+                    for d in &v.declarations {
+                        if let BindingPatternKind::BindingIdentifier(id) = &d.id.kind {
+                            let n = id.name.to_string();
+                            if self.next == NextFile::Middleware && n == "config" {
+                                if let Some(Expression::ObjectExpression(o)) = d.init.as_ref().map(|e| e.get_inner_expression()) {
+                                    let matchers: Vec<String> = o.properties.iter().filter_map(|p| match p {
+                                        ObjectPropertyKind::ObjectProperty(p) if p.key.static_name().as_deref() == Some("matcher") => Some(match p.value.get_inner_expression() {
+                                            Expression::ArrayExpression(a) => a.elements.iter().filter_map(|e| e.as_expression()).map(|e| string_value(e).unwrap_or_else(|| "(complex)".into())).collect::<Vec<_>>(),
+                                            e => vec![string_value(e).unwrap_or_else(|| "(complex)".into())],
+                                        }),
+                                        _ => None,
+                                    }).flatten().collect();
+                                    self.f.next_middleware.get_or_insert_with(|| (String::new(), vec![])).1 = matchers;
+                                }
+                            } else if self.next == NextFile::Middleware && n == "middleware" {
+                                self.f.next_middleware.get_or_insert_with(|| (n.clone(), vec![])).0 = n.clone();
+                            } else {
+                                let init = d.init.as_ref();
+                                self.next_export(&n, init.map(|e| e.get_inner_expression()), &n, it.span.start);
+                            }
+                        }
+                    }
+                }
+                None => {
+                    for sp in &it.specifiers {
+                        if it.source.is_none() {
+                            let (local, exported) = (sp.local.name().to_string(), sp.exported.name().to_string());
+                            self.next_export(&exported, None, &local, it.span.start);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
         if let Some(d) = &it.declaration {
             match d {
                 Declaration::FunctionDeclaration(f) => {
@@ -698,6 +882,21 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
     }
 
     fn visit_export_default_declaration(&mut self, it: &ExportDefaultDeclaration<'a>) {
+        if let NextFile::PagesApi(path) = self.next.clone() {
+            let label = format!("ALL {path}");
+            let args = match &it.declaration {
+                ExportDefaultDeclarationKind::FunctionDeclaration(f) => vec![ArgDesc::Ref(Callee::Ident(f.id.as_ref().map(|i| i.name.to_string()).unwrap_or_else(|| "default".into())))],
+                ExportDefaultDeclarationKind::Identifier(id) => vec![ArgDesc::Ref(Callee::Ident(id.name.to_string()))],
+                ExportDefaultDeclarationKind::ArrowFunctionExpression(_) => vec![ArgDesc::Ref(Callee::Ident("default".into()))],
+                other => match other.as_expression() {
+                    Some(e) => self.arg_desc(e, &label, 0),
+                    None => vec![],
+                },
+            };
+            for verb in pages_methods(self.src) {
+                self.next_entry(&verb, &path, args.clone(), it.span.start);
+            }
+        }
         match &it.declaration {
             ExportDefaultDeclarationKind::Identifier(id) => {
                 self.f.exports.insert("default".into(), id.name.to_string());
@@ -903,6 +1102,9 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
         let module_level = self.fn_stack.is_empty();
         if it.init.as_ref().is_some_and(creates_router) || type_ref_name(&it.id.type_annotation).is_some_and(|t| is_router_type(&t)) {
             self.f.router_vars.insert(name.clone());
+            if let Some(p) = it.init.as_ref().and_then(router_prefix) {
+                self.f.router_prefixes.insert(name.clone(), p);
+            }
         }
         let ty = type_ref_name(&it.id.type_annotation).or_else(|| it.init.as_ref().and_then(new_class_name));
         if let Some(t) = ty {
@@ -1165,6 +1367,11 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
                             }
                         }
                     }
+                    // Hono: app.route('/api', sub) mounts `sub` like Express's app.use('/api', sub)
+                    ("route", Some(e)) if string_value(e).is_some_and(|p| p.starts_with('/')) && args.len() == 2 => {
+                        let args_d: Vec<ArgDesc> = to_callee(args[1]).map(ArgDesc::Ref).into_iter().collect();
+                        self.f.registrations.push(Registration { receiver: recv.name.to_string(), verb: "use".into(), path: string_value(e), args: args_d, pos: it.span.start, line, req_res_inline: false, scope });
+                    }
                     // server.register(plugin, { prefix: '/v1' })
                     ("register", Some(_)) => {
                         let prefix = args.get(1).and_then(|o| match o.get_inner_expression() {
@@ -1254,6 +1461,8 @@ pub fn extract_file(rel: &str, src: &str) -> FileFacts {
         names: HashMap::new(),
         route_cb: HashMap::new(),
         exports_alias: HashSet::new(),
+        next: next_file(rel),
+        server_actions: ret.program.directives.iter().any(|d| d.directive == "use server"),
         top_params: HashSet::new(),
         synth: 0,
     };

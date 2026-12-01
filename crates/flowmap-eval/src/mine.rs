@@ -91,6 +91,8 @@ fn parse_hunks(diff: &str) -> Vec<Hunk> {
 pub struct MineOptions<'a> {
     /// Indexed sub-folder of the repo (e.g. `api`), or "" for the repo root.
     pub sub: &'a str,
+    /// Source paths inside `sub` (default `src`); e.g. `app,pages,lib` for a Next.js app.
+    pub src: &'a [String],
     /// Commit to mine history from (pinned so evals are reproducible).
     pub git_ref: &'a str,
     pub limit: usize,
@@ -101,9 +103,9 @@ pub struct MineOptions<'a> {
 
 pub fn mine_cases(repo: &Path, o: &MineOptions) -> Result<Vec<EvalCase>> {
     let prefix = if o.sub.is_empty() { String::new() } else { format!("{}/", o.sub.trim_end_matches('/')) };
-    let src = format!("{prefix}src");
+    let src: Vec<String> = o.src.iter().map(|p| format!("{prefix}{p}")).collect();
     let n = ((o.limit + o.skip) * 12).to_string();
-    let log = git(repo, &["log", "--no-merges", "--format=%H%x1f%P%x1f%s", "-n", &n, o.git_ref, "--", &src])?;
+    let log = git(repo, &["log", "--no-merges", "--format=%H%x1f%P%x1f%s", "-n", &n, o.git_ref, "--"].into_iter().chain(src.iter().map(String::as_str)).collect::<Vec<_>>())?;
     let mut cases = vec![];
     let mut skipped = 0;
 
@@ -121,7 +123,7 @@ pub fn mine_cases(repo: &Path, o: &MineOptions) -> Result<Vec<EvalCase>> {
             continue;
         }
 
-        let status = git(repo, &["diff", "--name-status", "-M", parents, sha, "--", &src])?;
+        let status = git(repo, &["diff", "--name-status", "-M", parents, sha, "--"].into_iter().chain(src.iter().map(String::as_str)).collect::<Vec<_>>())?;
         let (mut modified, mut added) = (vec![], vec![]);
         for s in status.lines().filter(|l| !l.is_empty()) {
             let cols: Vec<&str> = s.split('\t').collect();

@@ -592,6 +592,10 @@ pub struct Built {
 
 pub fn build(files: &[FileFacts], texts: &[String], root: &str) -> Built {
     let mut lk = Linker::new(files);
+    // tsconfig/jsconfig `paths` win over learned aliases
+    let mut declared = tsconfig_aliases(Path::new(root));
+    declared.extend(std::mem::take(&mut lk.aliases));
+    lk.aliases = declared;
     let total: usize = files.iter().map(|f| f.nodes.len()).sum();
 
     // ids: `file#name`, de-duplicated with `@line`
@@ -760,6 +764,35 @@ pub fn build(files: &[FileFacts], texts: &[String], root: &str) -> Built {
         edges,
         unresolved,
     }
+}
+
+/// `compilerOptions.paths` (and `baseUrl`) from tsconfig.json / jsconfig.json at the root, as
+/// (prefix, replacement) pairs: `"@/*": ["./src/*"]` -> ("@/", "src/"). Comments and trailing
+/// commas are tolerated; anything unreadable yields nothing.
+fn tsconfig_aliases(root: &Path) -> Vec<(String, String)> {
+    for name in ["tsconfig.json", "jsconfig.json"] {
+        let Ok(text) = std::fs::read_to_string(root.join(name)) else { continue };
+        static C: std::sync::OnceLock<(Regex, Regex)> = std::sync::OnceLock::new();
+        let (comments, commas) = C.get_or_init(|| (Regex::new(r#"(?m)("(?:[^"\\]|\\.)*")|//[^\n]*|/\*[\s\S]*?\*/"#).unwrap(), Regex::new(r",(\s*[}\]])").unwrap()));
+        let clean = comments.replace_all(&text, "$1");
+        let clean = commas.replace_all(&clean, "$1");
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&clean) else { continue };
+        let opts = &v["compilerOptions"];
+        let base = opts["baseUrl"].as_str().unwrap_or(".").trim_start_matches("./").trim_end_matches('/').to_string();
+        let mut out = vec![];
+        if let Some(paths) = opts["paths"].as_object() {
+            for (k, targets) in paths {
+                let Some(t) = targets.as_array().and_then(|a| a.first()).and_then(|t| t.as_str()) else { continue };
+                let (Some(prefix), Some(target)) = (k.strip_suffix('*'), t.strip_suffix('*')) else { continue };
+                let target = target.trim_start_matches("./");
+                let repl = if base.is_empty() || base == "." { target.to_string() } else { format!("{base}/{target}") };
+                out.push((prefix.to_string(), repl));
+            }
+        }
+        out.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+        return out;
+    }
+    vec![]
 }
 
 fn now_iso() -> String {
@@ -944,10 +977,14 @@ fn express_routes(files: &[FileFacts], lk: &mut Linker, kinds: &[&str]) -> Vec<R
             if r.verb == "use" {
                 if let Some(prefix) = &r.path {
                     for a in &r.args {
-                        if let ArgDesc::Ref(c) = a {
-                            if let Some(v) = lk.resolve_var(fi, c) {
-                                mounts.insert(v, (prefix.clone(), key));
-                            }
+                        // a router (Express, Hono) or koa-router's `sub.routes()` / `sub.middleware()`
+                        let target = match a {
+                            ArgDesc::Ref(c) => Some(c.clone()),
+                            ArgDesc::Call(Callee::Member(v, m), _) if m == "routes" || m == "middleware" => Some(Callee::Ident(v.clone())),
+                            _ => None,
+                        };
+                        if let Some(v) = target.and_then(|c| lk.resolve_var(fi, &c)) {
+                            mounts.insert(v, (prefix.clone(), key));
                         }
                     }
                 }
@@ -970,14 +1007,40 @@ fn express_routes(files: &[FileFacts], lk: &mut Linker, kinds: &[&str]) -> Vec<R
         }
     }
 
-    fn full_prefix(key: Option<(usize, usize)>, mounts: &HashMap<(usize, usize), (String, Option<(usize, usize)>)>, seen: &mut HashSet<(usize, usize)>) -> String {
+    // routers' own prefixes: `new Router({ prefix: '/api' })`, `new Hono().basePath('/api')`
+    let mut own_prefix: HashMap<(usize, usize), String> = HashMap::new();
+    for (fi, f) in files.iter().enumerate() {
+        for (v, p) in &f.router_prefixes {
+            let k = lk.resolve_var(fi, &Callee::Ident(v.clone())).unwrap_or_else(|| (fi, lk.intern(&format!("{}::{}", f.rel, v))));
+            own_prefix.insert(k, p.clone());
+        }
+    }
+
+    fn full_prefix(key: Option<(usize, usize)>, mounts: &HashMap<(usize, usize), (String, Option<(usize, usize)>)>, own: &HashMap<(usize, usize), String>, seen: &mut HashSet<(usize, usize)>) -> String {
         let Some(k) = key else { return String::new() };
         if !seen.insert(k) {
             return String::new();
         }
-        match mounts.get(&k) {
-            Some((p, parent)) => join_path(&full_prefix(*parent, mounts, seen), p),
+        let base = match mounts.get(&k) {
+            Some((p, parent)) => join_path(&full_prefix(*parent, mounts, own, seen), p),
             None => String::new(),
+        };
+        match own.get(&k) {
+            Some(p) => join_path(&base, p),
+            None => base,
+        }
+    }
+
+    // Next.js middleware.ts: applies to routes its matchers cover (all routes when it has none);
+    // a regex matcher we can't read means we don't guess.
+    let mut next_mw: Option<(ChainItem, Vec<String>)> = None;
+    for (fi, f) in files.iter().enumerate() {
+        if let Some((name, matchers)) = &f.next_middleware {
+            let simple = matchers.iter().all(|m| m.starts_with('/') && !m.contains('('));
+            if let (false, true, Some(g)) = (name.is_empty(), simple, lk.resolve_callee(fi, None, &Callee::Ident(name.clone()))) {
+                let prefixes = matchers.iter().map(|m| m.split([':', '*']).next().unwrap_or("").trim_end_matches('/').to_string()).collect();
+                next_mw = Some((ChainItem { node: g, role: "middleware", depth: 0, inline: false }, prefixes));
+            }
         }
     }
 
@@ -1001,10 +1064,16 @@ fn express_routes(files: &[FileFacts], lk: &mut Linker, kinds: &[&str]) -> Vec<R
             if !(known || plausible) {
                 return None;
             }
+            if let (Some((mw, prefixes)), "__next") = (&next_mw, r.receiver.as_str()) {
+                let p = r.path.as_deref().unwrap_or("");
+                if prefixes.is_empty() || prefixes.iter().any(|x| x.is_empty() || p == x || p.starts_with(&format!("{x}/"))) {
+                    chain.insert(0, ChainItem { node: mw.node, role: mw.role, depth: mw.depth, inline: mw.inline });
+                }
+            }
             chain.extend(own);
             Some(Route {
                 method: r.verb.to_uppercase(),
-                path: join_path(&full_prefix(key, &mounts, &mut HashSet::new()), r.path.as_deref().unwrap_or("/")),
+                path: join_path(&full_prefix(key, &mounts, &own_prefix, &mut HashSet::new()), r.path.as_deref().unwrap_or("/")),
                 file: files[fi].rel.clone(),
                 line: r.line,
                 chain,
@@ -1055,8 +1124,11 @@ fn flow_id(r: &Route, names: &[String], kinds: &[&str], taken: &mut HashSet<Stri
     let resource = pos.map(|p| all[p]).unwrap_or("root");
     let rest: Vec<String> = pos.map(|p| all[p + 1..].iter().map(|s| s.trim_start_matches(':').trim_end_matches('?').to_string()).collect()).unwrap_or_default();
     let handler = r.chain.iter().find(|c| c.role == "handler");
+    // Next.js handlers are all called GET/POST/handler: name those flows by their path
+    static GENERIC: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let generic = GENERIC.get_or_init(|| Regex::new(r"^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|handler|handle|default)$").unwrap());
     let mut action = match handler {
-        Some(h) if kinds[h.node] != "anonymous" => names[h.node].rsplit('.').next().unwrap_or("").to_string(),
+        Some(h) if kinds[h.node] != "anonymous" && !generic.is_match(names[h.node].rsplit('.').next().unwrap_or("")) => names[h.node].rsplit('.').next().unwrap_or("").to_string(),
         _ => std::iter::once(r.method.to_lowercase()).chain(rest).collect::<Vec<_>>().join("_"),
     };
     action.retain(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');

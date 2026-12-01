@@ -1,6 +1,6 @@
 //! Replay git history against the index.
 //!
-//!   flowmap-eval --repo eval/repos/directus --sub api [--ref SHA] [--limit 60] [--skip 0]
+//!   flowmap-eval --repo eval/repos/directus --sub api [--src src] [--ref SHA] [--limit 60] [--skip 0]
 //!           [--max-files 5] [--jobs 4] [--out eval/results/run.json]
 //!
 //! For each mined commit: export its parent's source with `git archive` (the
@@ -64,14 +64,23 @@ fn uniq<T: Eq + std::hash::Hash + Clone>(xs: impl IntoIterator<Item = T>) -> Vec
     xs.into_iter().filter(|x| seen.insert(x.clone())).collect()
 }
 
-/// Write `<sub>/src` of `rev` into `dest` without touching the clone's working tree.
-fn export_snapshot(repo: &Path, rev: &str, sub: &str, dest: &Path) -> Result<PathBuf> {
+/// Write `<sub>/<src...>` of `rev` into `dest` without touching the clone's working tree.
+fn export_snapshot(repo: &Path, rev: &str, sub: &str, src: &[String], dest: &Path) -> Result<PathBuf> {
     if dest.exists() {
         std::fs::remove_dir_all(dest)?;
     }
     std::fs::create_dir_all(dest)?;
-    let path = if sub.is_empty() { "src".to_string() } else { format!("{sub}/src") };
-    let mut archive = Command::new("git").arg("-C").arg(repo).args(["archive", "--format=tar", rev, "--", &path]).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    // only paths that exist at this commit (git archive fails on a missing one)
+    let paths: Vec<String> = src
+        .iter()
+        .map(|p| if sub.is_empty() { p.clone() } else { format!("{sub}/{p}") })
+        .filter(|p| Command::new("git").arg("-C").arg(repo).args(["cat-file", "-e", &format!("{rev}:{p}")]).status().is_ok_and(|s| s.success()))
+        .collect();
+    if paths.is_empty() {
+        bail!("none of {src:?} exists at {rev}");
+    }
+    let path = paths.join(" ");
+    let mut archive = Command::new("git").arg("-C").arg(repo).args(["archive", "--format=tar", rev, "--"]).args(&paths).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     let tar = Command::new("tar").arg("-x").arg("-C").arg(dest).stdin(archive.stdout.take().unwrap()).status()?;
     let st = archive.wait()?;
     if !st.success() || !tar.success() {
@@ -188,6 +197,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let repo = PathBuf::from(arg(&args, "--repo").unwrap_or_else(|| "eval/repos/directus".into())).canonicalize().context("--repo")?;
     let sub = arg(&args, "--sub").unwrap_or_default();
+    let src: Vec<String> = arg(&args, "--src").unwrap_or_else(|| "src".into()).split(',').map(|p| p.trim().trim_end_matches('/').to_string()).filter(|p| !p.is_empty()).collect();
     let limit: usize = arg(&args, "--limit").map(|v| v.parse()).transpose()?.unwrap_or(40);
     let skip: usize = arg(&args, "--skip").map(|v| v.parse()).transpose()?.unwrap_or(0);
     let max_files: usize = arg(&args, "--max-files").map(|v| v.parse()).transpose()?.unwrap_or(5);
@@ -198,7 +208,7 @@ fn main() -> Result<()> {
     // Pin history: resolve the ref once so the case set can't drift during or between runs.
     let git_ref = git(&repo, &["rev-parse", &arg(&args, "--ref").unwrap_or_else(|| "HEAD".into())])?.trim().to_string();
 
-    let cases = mine_cases(&repo, &mine::MineOptions { sub: &sub, git_ref: &git_ref, limit, max_files, skip })?;
+    let cases = mine_cases(&repo, &mine::MineOptions { sub: &sub, src: &src, git_ref: &git_ref, limit, max_files, skip })?;
     eprintln!("Mined {} cases from {repo_name} at {} (skip {skip})", cases.len(), &git_ref[..9]);
 
     let pool = rayon::ThreadPoolBuilder::new().num_threads(jobs).build()?;
@@ -209,7 +219,7 @@ fn main() -> Result<()> {
             .par_iter()
             .map(|c| {
                 let dest = work.join(&c.sha[..12]);
-                let res = export_snapshot(&repo, &c.parent, &sub, &dest).and_then(|root| evaluate(c, &root));
+                let res = export_snapshot(&repo, &c.parent, &sub, &src, &dest).and_then(|root| evaluate(c, &root));
                 let _ = std::fs::remove_dir_all(&dest);
                 let i = done.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
                 match res {

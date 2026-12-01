@@ -8,6 +8,8 @@ How well flowmap points at the code a real change touched, measured on real comm
 git clone --filter=blob:none --sparse https://github.com/directus/directus.git eval/repos/directus
 git -C eval/repos/directus sparse-checkout set api
 ./target/release/flowmap-eval --repo eval/repos/directus --sub api --ref be1c30679 --limit 60 [--skip 60] [--jobs 4] --out eval/results/run.json
+# a project without src/: list its source folders
+./target/release/flowmap-eval --repo eval/repos/papermark --src app,pages,lib,ee,components,context,middleware.ts --ref ed19717e --limit 100
 ```
 
 Each commit becomes a case: its cleaned subject is the query; the parent-side lines it changed in non-test source files are the ground truth. For each case `flowmap-eval` exports the parent's source with `git archive` (your checkout is never touched), indexes it, runs every ranker, and compares against a BM25 whole-file baseline (≈ smart grep). `--ref` pins the history so case sets are reproducible. Commits touching more than 5 source files, dependency bumps, releases and refactors are skipped. 60 cases take ~25–45 s.
@@ -18,38 +20,56 @@ Directus `api/`, history pinned at `be1c30679`. Three windows of 60 qualifying c
 
 | set | ranker | hit@1 | hit@5 | hit@10 | MRR | tokens to first hit* |
 |---|---|---|---|---|---|---|
-| dev | **flowmap · hybrid** | 43% | **80%** | 83% | **0.59** | **1,361** |
+| dev | **flowmap · hybrid** | 43% | **82%** | 83% | **0.59** | **1,041** |
 | | BM25 whole files | 45% | 67% | 83% | 0.56 | 2,009 |
-| held-out | **flowmap · hybrid** | 37% | **72%** | **78%** | **0.53** | **1,734** |
+| held-out | **flowmap · hybrid** | 37% | **72%** | **78%** | **0.52** | **1,208** |
 | | BM25 whole files | 38% | 63% | 68% | 0.51 | 3,293 |
-| test | **flowmap · hybrid** | **37%** | **70%** | **75%** | **0.50** | **1,782** |
+| test | **flowmap · hybrid** | **37%** | **70%** | **75%** | **0.50** | **1,442** |
 | | BM25 whole files | 30% | 58% | 70% | 0.45 | 3,414 |
 
-\* median over cases both systems reached within 10 reads; flowmap = its own output plus each pointed-at span read in order, BM25 = whole files read in order. Files are ranked in the order an agent would open them: edit points first, then further ranked symbols; flow steps (often generic middleware) last.
+\* median over cases both systems reached within 10 reads, with the compact `find` output (v0.4); flowmap = its own output plus each pointed-at span read in order, BM25 = whole files read in order. Files are ranked in the order an agent would open them: edit points first, then further ranked symbols; flow steps (often generic middleware) last.
 
 On unseen commits flowmap puts a changed file in its top 5 **7–12 points more often** than BM25 and reaches it with **~half the tokens**, because it points at function-sized spans. What moved hit@5 from 68/67% (v0.2) to 72/70% on the unseen sets: no longer stop-listing language keywords, which also live inside identifiers (`ExportService`, `defaultValue`) and requests ("Directus exports"); and the open-order above. A migration-file penalty and rank fusion with BM25 helped on dev only and were dropped. Most remaining misses can't be matched lexically (dependency bumps, brand-new names, behaviour described in words the code doesn't use).
 
 ## Results on codebases it was never tuned on
 
-The ranking was developed on Directus only. To check it generalises, the same eval ran on the newest 100 qualifying commits of five other open-source backends, with no changes to flowmap between runs:
+The ranking was developed on Directus only. To check it generalises, the same eval ran on the newest 100 qualifying commits of six other open-source backends, with no changes to flowmap between runs:
 
 | codebase | framework | commits | hit@1 | hit@5 | hit@10 | MRR | tokens to first hit* |
 |---|---|---|---|---|---|---|---|
-| [Medplum](https://github.com/medplum/medplum) `packages/server` @ `3a84774bf` | Express | 100 | **58%** vs 45% | **78%** vs 72% | **87%** vs 84% | **0.68** vs 0.58 | **1,311** vs 5,697 |
-| [Immich](https://github.com/immich-app/immich) `server` @ `91d4ccc1a` | NestJS | 100 | **52%** vs 44% | **80%** vs 74% | **89%** vs 84% | **0.64** vs 0.58 | **1,242** vs 5,000 |
-| [Ghostfolio](https://github.com/ghostfolio/ghostfolio) `apps/api` @ `df7b8138` | NestJS | 100 | **47%** vs 38% | **74%** vs 69% | **83%** vs 78% | **0.60** vs 0.52 | **1,739** vs 5,980 |
-| [NodeBB](https://github.com/NodeBB/NodeBB) `src` @ `6c8bef2f7` | Express, CommonJS JavaScript | 100 | **42%** vs 24% | **71%** vs 61% | **80%** vs 74% | **0.55** vs 0.41 | **1,137** vs 5,087 |
-| [Activepieces](https://github.com/activepieces/activepieces) `packages/server/api` @ `255b9cda6e` | Fastify | 100 | **30%** vs 23% | **56%** vs 54% | **65%** vs 61% | **0.42** vs 0.37 | **1,654** vs 5,882 |
+| [Medplum](https://github.com/medplum/medplum) `packages/server` @ `3a84774bf` | Express | 100 | **58%** vs 45% | **78%** vs 72% | **87%** vs 84% | **0.68** vs 0.58 | **949** vs 5,697 |
+| [Immich](https://github.com/immich-app/immich) `server` @ `91d4ccc1a` | NestJS | 100 | **52%** vs 44% | **80%** vs 74% | **89%** vs 84% | **0.64** vs 0.58 | **956** vs 5,000 |
+| [Ghostfolio](https://github.com/ghostfolio/ghostfolio) `apps/api` @ `df7b8138` | NestJS | 100 | **47%** vs 38% | **74%** vs 69% | **83%** vs 78% | **0.61** vs 0.52 | **1,381** vs 5,980 |
+| [NodeBB](https://github.com/NodeBB/NodeBB) `src` @ `6c8bef2f7` | Express, CommonJS JavaScript | 100 | **42%** vs 24% | **71%** vs 61% | **80%** vs 74% | **0.55** vs 0.41 | **872** vs 5,087 |
+| [Activepieces](https://github.com/activepieces/activepieces) `packages/server/api` @ `255b9cda6e` | Fastify | 100 | **30%** vs 23% | **56%** vs 54% | **65%** vs 61% | **0.42** vs 0.37 | **1,179** vs 5,882 |
+| [Papermark](https://github.com/mfts/papermark) @ `ed19717e` (`app`, `pages`, `lib`, `ee`, `components`, `context`) | Next.js (App and Pages Router) | 100 | **25%** vs 19% | **55%** vs 47% | **62%** vs 54% | **0.38** vs 0.32 | **1,995** vs 5,566 |
 
 Each cell is flowmap · hybrid vs the BM25 whole-file baseline. \* Same measure as above.
 
-On all five, flowmap is ahead at every cutoff and reaches the changed file with **3–5× fewer tokens** (a larger gap than on Directus, where files are smaller). NodeBB is plain CommonJS JavaScript. Before `require`/`module.exports` support, flowmap linked 1,263 of its call sites and only 3 of the 100 changes lay on a traced flow; with it, 5,943 links and 35 on a flow, which moved hit@1 from 36% to 42%, hit@5 from 67% to 71% and MRR from 0.48 to 0.55, with no change on the ES-module codebases. Recognising NodeBB's own route helpers (`setupApiRoute(router, 'put', '/x', ...)`) then took it from 69 to 317 flows and the changes lying on a traced flow from 35 to 75 of 100; hit rates stayed the same, since ranking scores every symbol whether or not it is on a flow. What it adds is the route → middleware → controller → model chain in the answer for most tasks. Activepieces is the hardest codebase so far for both systems (many commit messages describe configuration and infrastructure rather than code, e.g. "replace the two prewarm variables with AP_ENABLE_PREWARM"): flowmap's lead in hit@5 shrinks to 2 points, though it still reaches the changed file with 3.6× fewer tokens. Fastify support itself barely moved its numbers (hit@5 55% → 56%, tokens 1,758 → 1,654, changes on a traced flow 79 → 83 of 100): its `app.post('/x', opts, async (request, reply) => …)` routes were already found by the Express rules, so the gain is in the flows' contents (prefixes, hooks, and service methods split out of factories) rather than in pointing. Reproduce, e.g.:
+On all six, flowmap is ahead at every cutoff and reaches the changed file with **3–6× fewer tokens** (a larger gap than on Directus, where files are smaller). NodeBB is plain CommonJS JavaScript. Before `require`/`module.exports` support, flowmap linked 1,263 of its call sites and only 3 of the 100 changes lay on a traced flow; with it, 5,943 links and 35 on a flow, which moved hit@1 from 36% to 42%, hit@5 from 67% to 71% and MRR from 0.48 to 0.55, with no change on the ES-module codebases. Recognising NodeBB's own route helpers (`setupApiRoute(router, 'put', '/x', ...)`) then took it from 69 to 317 flows and the changes lying on a traced flow from 35 to 75 of 100; hit rates stayed the same, since ranking scores every symbol whether or not it is on a flow. What it adds is the route → middleware → controller → model chain in the answer for most tasks. Activepieces is the hardest codebase so far for both systems (many commit messages describe configuration and infrastructure rather than code, e.g. "replace the two prewarm variables with AP_ENABLE_PREWARM"): flowmap's lead in hit@5 shrinks to 2 points, though it still reaches the changed file with 3.6× fewer tokens. Fastify support itself barely moved its numbers (hit@5 55% → 56%, tokens 1,758 → 1,654, changes on a traced flow 79 → 83 of 100): its `app.post('/x', opts, async (request, reply) => …)` routes were already found by the Express rules, so the gain is in the flows' contents (prefixes, hooks, and service methods split out of factories) rather than in pointing. Reproduce, e.g.:
 
 ```bash
 git clone --filter=blob:none --sparse https://github.com/immich-app/immich.git eval/repos/immich
 git -C eval/repos/immich sparse-checkout set server
 ./target/release/flowmap-eval --repo eval/repos/immich --sub server --ref 91d4ccc1a --limit 100 --jobs 4
 ```
+
+## Compact `find` (v0.4)
+
+Up to v0.3 the top flow was printed in full under the edit points. On Papermark, where Next.js support had just added flows, that grew answers from about 140 to 620 tokens without changing what flowmap pointed at. v0.4 cuts every flow to its entry chain plus the call path to each ★ (the full chain is `flowmap show <id>` / `show_flow`). Same rankings, measured on every set:
+
+| set | answer size (median tokens) | tokens to first hit (median, own hits) |
+|---|---|---|
+| Directus held-out | 938 → **462** (−51%) | 1,755 → **1,290** (−26%) |
+| Directus test | 926 → **440** (−52%) | 1,782 → **1,434** (−20%) |
+| Medplum | 790 → **410** (−48%) | 1,354 → **1,044** (−23%) |
+| Immich | 885 → **564** (−36%) | 1,308 → **993** (−24%) |
+| Ghostfolio | 1,140 → **768** (−33%) | 1,815 → **1,473** (−19%) |
+| NodeBB | 704 → **386** (−45%) | 1,145 → **918** (−20%) |
+| Activepieces | 982 → **484** (−51%) | 1,844 → **1,375** (−25%) |
+| Papermark | 616 → **408** (−34%) | 3,304 → **3,198** (−3%) |
+
+The agent A/B runs below used the earlier, full output.
 
 ## With a real agent
 
@@ -95,7 +115,7 @@ Takeaways: the hook helps most where finding the code is the expensive part, and
 | changed file anywhere in the answer | 65% | **76%** |
 | … as the 1st file | 14% | **37%** |
 | … within the first 5 files | 38% | **70%** |
-| answer size (median tokens) | 1,624 | **927** |
+| answer size (median tokens; flowmap v0.2 output) | 1,624 | **927** |
 | index time (median, whole process) | 12.3 s | **0.30 s** |
 | query time (median, whole process) | 582 ms | **33 ms** |
 | index peak memory | 217 MB | **91 MB** |

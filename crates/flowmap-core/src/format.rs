@@ -49,7 +49,7 @@ pub fn approx_tokens(s: &str) -> usize {
 }
 
 /// Keep only the entry chain (depth 0) plus the call path down to each starred
-/// node. Used for lower-ranked flows so they cost a few lines, not a full skeleton.
+/// node, so a flow costs a few lines, not a full skeleton.
 fn focus_steps<'f>(flow: &'f Flow, starred: &HashSet<String>) -> Vec<&'f FlowStep> {
     let mut keep = BTreeSet::new();
     for (i, s) in flow.steps.iter().enumerate() {
@@ -126,9 +126,12 @@ pub fn format_query(index: &FeatureIndex, r: &QueryResult) -> String {
         out.push("No matching flows.".into());
     } else {
         out.push(String::new());
-        out.push("FLOWS (entry → data; first in full, rest focused on ★)".into());
-        for (i, f) in r.flows.iter().enumerate() {
-            out.push(format_flow(index, f.flow, &r.starred, 25, i > 0));
+        // Compact: each flow's entry chain plus the call path down to each ★; the full chain
+        // is one call away (`flowmap show <id>` / show_flow). Full first flows cost ~500 tokens
+        // per answer without making pointing better.
+        out.push("FLOWS (entry chain and the path to each ★; full: flowmap show <id>)".into());
+        for f in &r.flows {
+            out.push(format_flow(index, f.flow, &r.starred, 25, true));
             out.push(String::new());
         }
     }

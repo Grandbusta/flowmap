@@ -1,6 +1,6 @@
 # flowmap
 
-**A map of your backend for coding agents.** flowmap indexes a TypeScript/JavaScript backend (Express, NestJS or Fastify) by *feature flow*, so Claude starts from the right lines instead of searching and reading whole files.
+**A map of your backend for coding agents.** flowmap indexes a TypeScript/JavaScript backend (Express, NestJS, Fastify, Next.js, Hono or Koa) by *feature flow*, so Claude starts from the right lines instead of searching and reading whole files.
 
 ## Why
 
@@ -8,7 +8,7 @@ Ask an agent to "fix the user email validation" and it usually greps, opens a ha
 
 A backend already has a shape the agent could use: every request runs **route → middleware → controller → validation → service → data**. flowmap traces those chains ahead of time and ranks the functions in them against the task, so the agent gets a short list of `file:line` starting points and the flow they sit on, then reads only those spans.
 
-On 620 real commits from six open-source backends (Express, NestJS and Fastify, TypeScript and JavaScript), flowmap put a file the commit changed in its top 5 picks **56–80% of the time**, ahead of whole-file search on every codebase, and reaching it cost **2–5× fewer tokens**. In agent A/B tests with the [hook](#4-recommended-add-context-to-every-prompt) on, Claude used **about 35% fewer tokens before its first edit and 25% fewer tool calls on Directus** when flowmap's picks were right; on Immich, whose files are already easy to find, the gain was smaller (**about 12% fewer tool calls**, no clear token saving). Details are in [docs/evaluation.md](docs/evaluation.md).
+On 720 real commits from seven open-source backends (Express, NestJS, Fastify and Next.js; TypeScript and JavaScript), flowmap put a file the commit changed in its top 5 picks **55–80% of the time**, ahead of whole-file search on every codebase, and reaching it cost **2.4–6× fewer tokens**. In agent A/B tests with the [hook](#4-recommended-add-context-to-every-prompt) on, Claude used **about 35% fewer tokens before its first edit and 25% fewer tool calls on Directus** when flowmap's picks were right; on Immich, whose files are already easy to find, the gain was smaller (**about 12% fewer tool calls**, no clear token saving). Details are in [docs/evaluation.md](docs/evaluation.md).
 
 ## Quick start
 
@@ -56,7 +56,7 @@ EDIT POINTS (start here)
 ★ src/utils/validators.ts:3-5   function isValidEmail(email: string): boolean [validation]  in users.create, users.update
 ★ src/dto/user.dto.ts:20-26     UpdateUserSchema.parse  parse(input) [validation,errors]  in users.update
 
-FLOWS (entry → data)
+FLOWS (entry chain and the path to each ★; full: flowmap show <id>)
 users.update  PATCH /api/users/:id  (src/routes/user.routes.ts:11)
   mw  mw:requireAuth               src/middleware/auth.ts:4-12
   mw  mw:validateBody              src/middleware/validate.ts:5-16
@@ -66,7 +66,7 @@ users.update  PATCH /api/users/:id  (src/routes/user.routes.ts:11)
   svc   UserService.updateProfile  src/services/user.service.ts:26-38
 ```
 
-★ marks the likely edit points. The other lines show the chain a request takes through `mw` (middleware), `val` (validation), `ctl` (controller) and `svc` (service), down to the data layer. An answer is usually 500–1,000 tokens.
+★ marks the likely edit points. The other lines show the chain a request takes through `mw` (middleware), `val` (validation), `ctl` (controller) and `svc` (service), down to the data layer. An answer is usually 400–800 tokens; `show_flow` gives a flow's full chain.
 
 ## MCP tools
 
@@ -85,9 +85,11 @@ Symbols can be ids from `find`, qualified names (`UserService.updateProfile`) or
 - **Express:** `app.get('/path', ...handlers)` on apps and routers, routers mounted with `app.use('/prefix', router)`, router-level middleware, wrappers such as `asyncHandler(fn)` and `validateBody(Schema)`. Routes registered through your own helpers (`setupApiRoute(router, 'put', '/x', [mw], handler)`) count too. HTTP-client calls and routes registered in tests are ignored.
 - **NestJS:** `@Controller` and `@Get`/`@Post`/… routes, `setGlobalPrefix`, guards, interceptors and pipes, your own decorators, `@Body()`/`@Query()` DTOs, and constructor injection.
 - **Fastify:** `server.route({ method, url, onRequest, handler })` and `server.get('/x', { preHandler }, handler)`, prefixes from `server.register(plugin, { prefix })` (including inline plugins), `addHook('onRequest' | 'preHandler', …)`, and services reached through `server.decorate('services', {…})` and factory functions that return their inner functions.
-- **TypeScript and JavaScript**, both ES modules and CommonJS (`require`, `module.exports`, `exports.x`), including tsconfig path aliases such as `src/...` and `@app/...`.
+- **Next.js:** App Router `route.ts` handlers (`GET`, `POST`, … including wrapped ones like `export const POST = withAuth(async (req) => …)`), Pages Router `pages/api` handlers (methods read from `req.method` checks), server actions (`'use server'` files), and `middleware.ts` when its matchers are plain paths. Paths come from the folders: `[id]` → `:id`, route groups dropped.
+- **Hono and Koa:** `new Hono()` apps and `app.route('/prefix', sub)`, `basePath`; `new Router({ prefix })` from koa-router and `router.use('/x', sub.routes())`.
+- **TypeScript and JavaScript**, both ES modules and CommonJS (`require`, `module.exports`, `exports.x`), including path aliases from `tsconfig.json`/`jsconfig.json` (`@/*`) or learned from the imports (`src/...`).
 
-flowmap doesn't handle Koa, Next.js routes or GraphQL resolvers yet. Non-route code is still indexed and searchable; it just isn't part of a flow. See [known limits](docs/how-it-works.md#known-limits--next-steps).
+flowmap doesn't handle tRPC procedures or GraphQL resolvers yet. Non-route code is still indexed and searchable; it just isn't part of a flow. See [known limits](docs/how-it-works.md#known-limits--next-steps).
 
 ## How it compares
 
@@ -96,7 +98,7 @@ On 120 real Directus commits, asking each tool the commit message:
 | | [Graphify](https://github.com/Graphify-Labs/graphify) | flowmap |
 |---|---|---|
 | Changed file within the first 5 files | 38% | **70%** |
-| Answer size (median) | 1,624 tokens | **927 tokens** |
+| Answer size (median) | 1,624 tokens | **927 tokens** (v0.2; about half that since v0.4) |
 | Index time | 12.3 s | **0.3 s** |
 | Index size | 7.7 MB | **4.4 MB** |
 
