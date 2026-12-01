@@ -1,6 +1,6 @@
 # flowmap
 
-**A map of your backend for coding agents.** flowmap indexes a TypeScript/JavaScript backend (Express or NestJS) by *feature flow*, so Claude starts from the right lines instead of searching and reading whole files.
+**A map of your backend for coding agents.** flowmap indexes a TypeScript/JavaScript backend (Express, NestJS or Fastify) by *feature flow*, so Claude starts from the right lines instead of searching and reading whole files.
 
 ## Why
 
@@ -8,7 +8,7 @@ Ask an agent to "fix the user email validation" and it usually greps, opens a ha
 
 A backend already has a shape the agent could use: every request runs **route → middleware → controller → validation → service → data**. flowmap traces those chains ahead of time and ranks the functions in them against the task, so the agent gets a short list of `file:line` starting points and the flow they sit on, then reads only those spans.
 
-On 520 real commits from five open-source backends (Express and NestJS, TypeScript and JavaScript), flowmap put a file the commit changed in its top 5 picks **70–80% of the time**, ahead of whole-file search on every codebase, and reaching it cost **2–5× fewer tokens**. In agent A/B tests with the [hook](#4-recommended-add-context-to-every-prompt) on, Claude used **about 35% fewer tokens before its first edit and 25% fewer tool calls on Directus** when flowmap's picks were right; on Immich, whose files are already easy to find, the gain was smaller (**about 12% fewer tool calls**, no clear token saving). Details are in [docs/evaluation.md](docs/evaluation.md).
+On 620 real commits from six open-source backends (Express, NestJS and Fastify, TypeScript and JavaScript), flowmap put a file the commit changed in its top 5 picks **56–80% of the time**, ahead of whole-file search on every codebase, and reaching it cost **2–5× fewer tokens**. In agent A/B tests with the [hook](#4-recommended-add-context-to-every-prompt) on, Claude used **about 35% fewer tokens before its first edit and 25% fewer tool calls on Directus** when flowmap's picks were right; on Immich, whose files are already easy to find, the gain was smaller (**about 12% fewer tool calls**, no clear token saving). Details are in [docs/evaluation.md](docs/evaluation.md).
 
 ## Quick start
 
@@ -84,9 +84,10 @@ Symbols can be ids from `find`, qualified names (`UserService.updateProfile`) or
 
 - **Express:** `app.get('/path', ...handlers)` on apps and routers, routers mounted with `app.use('/prefix', router)`, router-level middleware, wrappers such as `asyncHandler(fn)` and `validateBody(Schema)`. Routes registered through your own helpers (`setupApiRoute(router, 'put', '/x', [mw], handler)`) count too. HTTP-client calls and routes registered in tests are ignored.
 - **NestJS:** `@Controller` and `@Get`/`@Post`/… routes, `setGlobalPrefix`, guards, interceptors and pipes, your own decorators, `@Body()`/`@Query()` DTOs, and constructor injection.
+- **Fastify:** `server.route({ method, url, onRequest, handler })` and `server.get('/x', { preHandler }, handler)`, prefixes from `server.register(plugin, { prefix })` (including inline plugins), `addHook('onRequest' | 'preHandler', …)`, and services reached through `server.decorate('services', {…})` and factory functions that return their inner functions.
 - **TypeScript and JavaScript**, both ES modules and CommonJS (`require`, `module.exports`, `exports.x`), including tsconfig path aliases such as `src/...` and `@app/...`.
 
-flowmap doesn't handle Fastify, Koa, Next.js routes, or GraphQL resolvers yet. Non-route code is still indexed and searchable; it just isn't part of a flow. See [known limits](docs/how-it-works.md#known-limits--next-steps).
+flowmap doesn't handle Koa, Next.js routes or GraphQL resolvers yet. Non-route code is still indexed and searchable; it just isn't part of a flow. See [known limits](docs/how-it-works.md#known-limits--next-steps).
 
 ## How it compares
 

@@ -31,18 +31,19 @@ On unseen commits flowmap puts a changed file in its top 5 **7–12 points more 
 
 ## Results on codebases it was never tuned on
 
-The ranking was developed on Directus only. To check it generalises, the same eval ran on the newest 100 qualifying commits of four other open-source backends, with no changes to flowmap between runs:
+The ranking was developed on Directus only. To check it generalises, the same eval ran on the newest 100 qualifying commits of five other open-source backends, with no changes to flowmap between runs:
 
 | codebase | framework | commits | hit@1 | hit@5 | hit@10 | MRR | tokens to first hit* |
 |---|---|---|---|---|---|---|---|
 | [Medplum](https://github.com/medplum/medplum) `packages/server` @ `3a84774bf` | Express | 100 | **58%** vs 45% | **78%** vs 72% | **87%** vs 84% | **0.68** vs 0.58 | **1,311** vs 5,697 |
 | [Immich](https://github.com/immich-app/immich) `server` @ `91d4ccc1a` | NestJS | 100 | **52%** vs 44% | **80%** vs 74% | **89%** vs 84% | **0.64** vs 0.58 | **1,242** vs 5,000 |
 | [Ghostfolio](https://github.com/ghostfolio/ghostfolio) `apps/api` @ `df7b8138` | NestJS | 100 | **47%** vs 38% | **74%** vs 69% | **83%** vs 78% | **0.60** vs 0.52 | **1,739** vs 5,980 |
-| [NodeBB](https://github.com/NodeBB/NodeBB) `src` @ `6c8bef2f7` | Express, CommonJS JavaScript | 100 | **42%** vs 24% | **71%** vs 61% | **80%** vs 74% | **0.55** vs 0.41 | **1,071** vs 5,087 |
+| [NodeBB](https://github.com/NodeBB/NodeBB) `src` @ `6c8bef2f7` | Express, CommonJS JavaScript | 100 | **42%** vs 24% | **71%** vs 61% | **80%** vs 74% | **0.55** vs 0.41 | **1,137** vs 5,087 |
+| [Activepieces](https://github.com/activepieces/activepieces) `packages/server/api` @ `255b9cda6e` | Fastify | 100 | **30%** vs 23% | **56%** vs 54% | **65%** vs 61% | **0.42** vs 0.37 | **1,654** vs 5,882 |
 
 Each cell is flowmap · hybrid vs the BM25 whole-file baseline. \* Same measure as above.
 
-On all four, flowmap is ahead at every cutoff and reaches the changed file with **3–5× fewer tokens** (a larger gap than on Directus, where files are smaller). NodeBB is plain CommonJS JavaScript. Before `require`/`module.exports` support, flowmap linked 1,263 of its call sites and only 3 of the 100 changes lay on a traced flow; with it, 5,943 links and 35 on a flow, which moved hit@1 from 36% to 42%, hit@5 from 67% to 71% and MRR from 0.48 to 0.55, with no change on the ES-module codebases. Recognising NodeBB's own route helpers (`setupApiRoute(router, 'put', '/x', ...)`) then took it from 69 to 317 flows and the changes lying on a traced flow from 35 to 75 of 100; hit rates stayed the same, since ranking scores every symbol whether or not it is on a flow. What it adds is the route → middleware → controller → model chain in the answer for most tasks. Reproduce, e.g.:
+On all five, flowmap is ahead at every cutoff and reaches the changed file with **3–5× fewer tokens** (a larger gap than on Directus, where files are smaller). NodeBB is plain CommonJS JavaScript. Before `require`/`module.exports` support, flowmap linked 1,263 of its call sites and only 3 of the 100 changes lay on a traced flow; with it, 5,943 links and 35 on a flow, which moved hit@1 from 36% to 42%, hit@5 from 67% to 71% and MRR from 0.48 to 0.55, with no change on the ES-module codebases. Recognising NodeBB's own route helpers (`setupApiRoute(router, 'put', '/x', ...)`) then took it from 69 to 317 flows and the changes lying on a traced flow from 35 to 75 of 100; hit rates stayed the same, since ranking scores every symbol whether or not it is on a flow. What it adds is the route → middleware → controller → model chain in the answer for most tasks. Activepieces is the hardest codebase so far for both systems (many commit messages describe configuration and infrastructure rather than code, e.g. "replace the two prewarm variables with AP_ENABLE_PREWARM"): flowmap's lead in hit@5 shrinks to 2 points, though it still reaches the changed file with 3.6× fewer tokens. Fastify support itself barely moved its numbers (hit@5 55% → 56%, tokens 1,758 → 1,654, changes on a traced flow 79 → 83 of 100): its `app.post('/x', opts, async (request, reply) => …)` routes were already found by the Express rules, so the gain is in the flows' contents (prefixes, hooks, and service methods split out of factories) rather than in pointing. Reproduce, e.g.:
 
 ```bash
 git clone --filter=blob:none --sparse https://github.com/immich-app/immich.git eval/repos/immich

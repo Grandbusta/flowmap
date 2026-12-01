@@ -14,6 +14,8 @@ enum Sym {
     Instance(usize, usize),
     Var(usize, usize),
     Namespace(usize),
+    /// What a factory returns: `return { getProjects, ... }` (node gid).
+    Returned(usize),
 }
 
 pub struct Linker<'f> {
@@ -27,8 +29,16 @@ pub struct Linker<'f> {
     call_depth: u8,
     /// Learned non-relative import prefixes (tsconfig `paths`/`baseUrl`): prefix -> replacement.
     aliases: Vec<(String, String)>,
-    /// Cache for `module_named`.
-    by_name: HashMap<String, Option<usize>>,
+    /// Resolved `server.decorate` entries: (name, key) -> symbol
+    decoration_cache: HashMap<(String, String), Option<Sym>>,
+    /// (importing file, specifier) -> file
+    module_cache: Vec<HashMap<String, Option<usize>>>,
+    /// (file, exported name) -> symbol; barrels (`export * from`) make this the hot path
+    export_cache: Vec<HashMap<String, Option<Sym>>>,
+    /// For `module_named`: file stem -> files, built on first use.
+    module_names: Option<HashMap<String, Vec<usize>>>,
+    /// `server.decorate("services", { project: projectService })`: (name, key) -> (file, value, enclosing node)
+    decorations: HashMap<(String, String), (usize, String, Option<usize>)>,
 }
 
 const EXTS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
@@ -56,7 +66,12 @@ impl<'f> Linker<'f> {
             total += f.nodes.len();
         }
         let by_path = files.iter().enumerate().map(|(i, f)| (f.rel.clone(), i)).collect();
-        let mut lk = Linker { files, by_path, offsets, names: vec![], name_ids: HashMap::new(), call_depth: 0, aliases: vec![], by_name: HashMap::new() };
+        let mut lk = Linker { files, by_path, offsets, names: vec![], name_ids: HashMap::new(), call_depth: 0, aliases: vec![], module_names: None, module_cache: vec![HashMap::new(); files.len()], decoration_cache: HashMap::new(), export_cache: vec![HashMap::new(); files.len()], decorations: HashMap::new() };
+        for (fi, f) in files.iter().enumerate() {
+            for (name, key, value, ctx) in &f.decorations {
+                lk.decorations.entry((name.clone(), key.clone())).or_insert((fi, value.clone(), *ctx));
+            }
+        }
         lk.aliases = lk.learn_aliases();
         lk
     }
@@ -123,7 +138,16 @@ impl<'f> Linker<'f> {
         self.offsets[file] + local
     }
 
-    fn resolve_module(&self, from: usize, spec: &str) -> Option<usize> {
+    fn resolve_module(&mut self, from: usize, spec: &str) -> Option<usize> {
+        if let Some(&hit) = self.module_cache[from].get(spec) {
+            return hit;
+        }
+        let hit = self.resolve_module_uncached(from, spec);
+        self.module_cache[from].insert(spec.to_string(), hit);
+        hit
+    }
+
+    fn resolve_module_uncached(&self, from: usize, spec: &str) -> Option<usize> {
         if !spec.starts_with('.') {
             // an alias, or a package import (outside the index)
             let (prefix, repl) = self.aliases.iter().find(|(p, _)| spec.starts_with(p.as_str()))?;
@@ -137,6 +161,18 @@ impl<'f> Linker<'f> {
         if depth > 8 {
             return None;
         }
+        if let Some(&hit) = self.export_cache[file].get(name) {
+            return hit;
+        }
+        let hit = self.resolve_export_uncached(file, name, depth);
+        // a miss deep in a chain may only be the depth limit: cache misses from the top only
+        if hit.is_some() || depth == 0 {
+            self.export_cache[file].insert(name.to_string(), hit);
+        }
+        hit
+    }
+
+    fn resolve_export_uncached(&mut self, file: usize, name: &str, depth: u8) -> Option<Sym> {
         let f = &self.files[file];
         if let Some(local) = f.exports.get(name).cloned() {
             if let Some(s) = self.resolve_local(file, &local, depth + 1) {
@@ -256,6 +292,18 @@ impl<'f> Linker<'f> {
                 let obj = self.files[file].nodes[local].name.clone();
                 self.files[file].top.get(&format!("{obj}.{m}")).map(|&i| self.gid(file, i))
             }
+            Sym::Returned(g) => {
+                let (f, l) = self.locate(g);
+                let n = &self.files[f].nodes[l];
+                let local = n.ret_members.get(m)?.clone();
+                if let Some(&i) = n.local_fns.get(&local) {
+                    return Some(self.gid(f, i));
+                }
+                match self.resolve_local(f, &local, 1)? {
+                    Sym::Node(i) => Some(i),
+                    _ => None,
+                }
+            }
             Sym::Var(f, v) => {
                 // const helpers = {}; helpers.m = function () {}
                 let key = format!("{}.{m}", self.names[v]);
@@ -278,21 +326,41 @@ impl<'f> Linker<'f> {
     /// name resolves to nothing else, the one module named after it (`controllers/index.js`,
     /// `controllers.js`), if exactly one.
     fn module_named(&mut self, name: &str) -> Option<Sym> {
-        if let Some(&hit) = self.by_name.get(name) {
-            return hit.and_then(|t| self.cjs_module(t, 0));
+        if self.module_names.is_none() {
+            // built once: file stem (or folder of an index file) -> files
+            static R: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+            let re = R.get_or_init(|| Regex::new(r"(?:^|/)([A-Za-z_$][\w$-]*)(?:/index)?\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$").unwrap());
+            let mut m: HashMap<String, Vec<usize>> = HashMap::new();
+            for (i, f) in self.files.iter().enumerate() {
+                if crate::query::is_test_file(&f.rel) {
+                    continue;
+                }
+                if let Some(c) = re.captures(&f.rel) {
+                    m.entry(c[1].to_string()).or_default().push(i);
+                }
+            }
+            self.module_names = Some(m);
         }
-        static R: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-        let re = R.get_or_init(|| Regex::new(r"(?:^|/)([A-Za-z_$][\w$-]*)(?:/index)?\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$").unwrap());
-        let hits: Vec<usize> = self
-            .files
-            .iter()
-            .enumerate()
-            .filter(|(_, f)| !crate::query::is_test_file(&f.rel) && re.captures(&f.rel).is_some_and(|c| &c[1] == name))
-            .map(|(i, _)| i)
-            .collect();
-        let hit = (hits.len() == 1).then(|| hits[0]);
-        self.by_name.insert(name.to_string(), hit);
-        hit.and_then(|t| self.cjs_module(t, 0))
+        let hits = self.module_names.as_ref().unwrap().get(name)?;
+        let t = (hits.len() == 1).then(|| hits[0])?;
+        self.cjs_module(t, 0)
+    }
+
+    /// A variable's value seen from inside a function: `const x = f()` there (or in an
+    /// enclosing function) evaluates to f's result; otherwise whatever the name resolves to.
+    fn value_sym(&mut self, file: usize, ctx: Option<usize>, name: &str) -> Option<Sym> {
+        let mut cur = ctx;
+        while let Some(l) = cur {
+            let n = &self.files[file].nodes[l];
+            if let Some(ic) = n.local_init_calls.get(name).cloned() {
+                return self.call_type(file, Some(l), &ic);
+            }
+            if let Some(&i) = n.local_fns.get(name) {
+                return Some(Sym::Node(self.gid(file, i)));
+            }
+            cur = n.parent;
+        }
+        self.resolve_local(file, name, 0)
     }
 
     /// `a.b` where `a` is a module: its export `b` (`api.users` with `users: require('./users')`).
@@ -329,40 +397,30 @@ impl<'f> Linker<'f> {
 
     /// Resolve a callee in the context of a node (for `this` and local variable types).
     pub fn resolve_callee(&mut self, file: usize, ctx: Option<usize>, c: &Callee) -> Option<usize> {
-        // Locals of this function and every enclosing one (inner scopes win).
-        let mut class = None;
-        let mut local_types = HashMap::new();
-        let mut init_calls = HashMap::new();
-        let mut local_fns = HashMap::new();
+        // Locals of this function and every enclosing one (inner scopes win), looked up in
+        // place: copying them per call site is quadratic in very large functions.
+        let files = self.files;
+        let mut chain = vec![];
         let mut cur = ctx;
-        let mut hops = 0;
-        while let (Some(l), true) = (cur, hops < 12) {
-            let n = &self.files[file].nodes[l];
-            if class.is_none() {
-                class = n.class.clone();
-            }
-            for (k, v) in &n.local_types {
-                local_types.entry(k.clone()).or_insert_with(|| v.clone());
-            }
-            for (k, v) in &n.local_init_calls {
-                init_calls.entry(k.clone()).or_insert_with(|| v.clone());
-            }
-            for (k, v) in &n.local_fns {
-                local_fns.entry(k.clone()).or_insert(*v);
-            }
-            cur = n.parent;
-            hops += 1;
+        while let (Some(l), true) = (cur, chain.len() < 12) {
+            chain.push(l);
+            cur = files[file].nodes[l].parent;
         }
+        let nodes = &files[file].nodes;
+        let class = chain.iter().find_map(|&l| nodes[l].class.clone());
+        let local_type = |n: &str| chain.iter().find_map(|&l| nodes[l].local_types.get(n)).cloned();
+        let init_call = |n: &str| chain.iter().find_map(|&l| nodes[l].local_init_calls.get(n)).cloned();
+        let local_fn = |n: &str| chain.iter().find_map(|&l| nodes[l].local_fns.get(n)).copied();
         match c {
             Callee::CallMember(inner, m) => {
                 let s = self.call_type(file, ctx, inner)?;
                 self.method_of(s, m)
             }
             Callee::Ident(n) => {
-                if let Some(&l) = local_fns.get(n) {
+                if let Some(l) = local_fn(n) {
                     return Some(self.gid(file, l));
                 }
-                if local_types.contains_key(n) || init_calls.contains_key(n) {
+                if local_type(n).is_some() || init_call(n).is_some() {
                     return None;
                 }
                 match self.resolve_local(file, n, 0)? {
@@ -386,25 +444,53 @@ impl<'f> Linker<'f> {
                 self.method_of(s, m)
             }
             Callee::Path(root, mids, m) => {
-                if local_types.contains_key(root) || init_calls.contains_key(root) {
+                // server.services.project.getProjects with server.decorate("services", { project: projectService })
+                let dkey = (mids.len() >= 2).then(|| (mids[0].clone(), mids[1].clone()));
+                if let Some((df, value, dctx)) = dkey.as_ref().and_then(|k| self.decorations.get(k).cloned()) {
+                    let k = dkey.unwrap();
+                    let cached = self.decoration_cache.get(&k).copied();
+                    let resolved = match cached {
+                        Some(hit) => hit,
+                        None => {
+                            let v = self.value_sym(df, dctx, &value);
+                            self.decoration_cache.insert(k, v);
+                            v
+                        }
+                    };
+                    let mut sym = resolved?;
+                    for p in &mids[2..] {
+                        sym = self.member_sym(sym, p)?;
+                    }
+                    return self.method_of(sym, m);
+                }
+                if local_type(root).is_some() || init_call(root).is_some() {
                     return None;
                 }
-                let mut sym = match self.resolve_local(file, root, 0) {
+                let resolved = self.resolve_local(file, root, 0);
+                // server.services.project.getProjects with server.decorate("services", { project: projectService })
+                let mut rest: &[String] = mids;
+                let mut sym = match resolved {
                     Some(s) => s,
-                    None => self.module_named(root)?,
+                    None => match (mids.len() >= 2).then(|| self.decorations.get(&(mids[0].clone(), mids[1].clone())).cloned()).flatten() {
+                        Some((df, value, dctx)) => {
+                            rest = &mids[2..];
+                            self.value_sym(df, dctx, &value)?
+                        }
+                        None => self.module_named(root)?,
+                    },
                 };
-                for p in mids {
+                for p in rest {
                     sym = self.member_sym(sym, p)?;
                 }
                 self.method_of(sym, m)
             }
             Callee::Member(o, m) => {
-                if let Some(t) = local_types.get(o) {
+                if let Some(t) = local_type(o) {
                     let s = self.resolve_type(file, &t.clone(), 0)?;
                     return self.method_of(s, m);
                 }
-                if let Some(ic) = init_calls.get(o) {
-                    let s = self.call_type(file, ctx, ic)?;
+                if let Some(ic) = init_call(o) {
+                    let s = self.call_type(file, ctx, &ic)?;
                     return self.method_of(s, m);
                 }
                 let s = match self.resolve_local(file, o, 0) {
@@ -428,8 +514,11 @@ impl<'f> Linker<'f> {
             }
             let g = self.resolve_callee(file, ctx, inner)?;
             let (nf, nl) = self.locate(g);
-            let ret = self.files[nf].nodes[nl].ret_type.clone()?;
-            self.resolve_type(nf, &ret, 0)
+            let node = &self.files[nf].nodes[nl];
+            let has_members = !node.ret_members.is_empty();
+            let typed = node.ret_type.clone().and_then(|ret| self.resolve_type(nf, &ret, 0));
+            // const projectService = projectServiceFactory(deps): the object it returns
+            typed.or_else(|| has_members.then_some(Sym::Returned(g)))
         })();
         self.call_depth -= 1;
         out
@@ -529,6 +618,8 @@ pub fn build(files: &[FileFacts], texts: &[String], root: &str) -> Built {
             let mut out: Vec<usize> = n.members.iter().map(|&m| lk.gid(fi, m)).collect();
             for c in &n.calls {
                 match lk.resolve_callee(fi, Some(li), c) {
+                    // calling a factory (`flowService(log).create()`) is wiring: the method is the step
+                    Some(t) if is_factory(&lk, t) => {}
                     Some(t) if t != g && !out.contains(&t) => {
                         out.push(t);
                         edges += 1;
@@ -781,6 +872,18 @@ fn handler_items(file: usize, args: &[ArgDesc], lk: &mut Linker, kinds: &[&str])
     items
 }
 
+/// A function that returns an object of its own inner functions.
+fn is_factory(lk: &Linker, g: usize) -> bool {
+    let (f, l) = lk.locate(g);
+    let n = &lk.files[f].nodes[l];
+    !n.ret_members.is_empty() && n.ret_members.values().any(|v| n.local_fns.contains_key(v))
+}
+
+/// Router key for "the instance a plugin function receives": (file, interned `fn:<local>`).
+fn plugin_key(lk: &mut Linker, file: usize, local: usize) -> (usize, usize) {
+    (file, lk.intern(&format!("fn:{local}")))
+}
+
 fn express_routes(files: &[FileFacts], lk: &mut Linker, kinds: &[&str]) -> Vec<Route> {
     // router key = (file, interned var name)
     let mut mounts: HashMap<(usize, usize), (String, Option<(usize, usize)>)> = HashMap::new();
@@ -808,11 +911,36 @@ fn express_routes(files: &[FileFacts], lk: &mut Linker, kinds: &[&str]) -> Vec<R
         }
     }
 
+    // Fastify: server.register(plugin, { prefix }) nests the plugin's routes under the caller's.
+    for (fi, f) in files.iter().enumerate().filter(|(_, f)| !crate::query::is_test_file(&f.rel)) {
+        for m in &f.mounts {
+            let parent = match m.scope {
+                Some(l) => plugin_key(lk, fi, l),
+                None => lk.resolve_var(fi, &Callee::Ident(m.receiver.clone())).unwrap_or_else(|| (fi, lk.intern(&format!("{}::{}", f.rel, m.receiver)))),
+            };
+            let target = match &m.target {
+                ArgDesc::Inline(s) => f.span_to_node.get(s).map(|&l| plugin_key(lk, fi, l)),
+                ArgDesc::Ref(c) => lk.resolve_callee(fi, None, c).map(|g| {
+                    let (tf, tl) = lk.locate(g);
+                    plugin_key(lk, tf, tl)
+                }),
+                ArgDesc::Call(..) => None,
+            };
+            if let Some(t) = target {
+                mounts.insert(t, (m.prefix.clone().unwrap_or_default(), Some(parent)));
+            }
+        }
+    }
+
     // Tests register throwaway routes and call `request.get('/x')`: never entry points.
     for (fi, f) in files.iter().enumerate().filter(|(_, f)| !crate::query::is_test_file(&f.rel)) {
         for r in f.registrations.iter().chain(&via_helpers[fi]) {
             let resolved = lk.resolve_var(fi, &Callee::Ident(r.receiver.clone()));
-            let key = resolved.or_else(|| Some((fi, lk.intern(&format!("{}::{}", f.rel, r.receiver)))));
+            let key = match r.scope {
+                // a plugin's parameter: keyed by the function, so `register(plugin, { prefix })` applies
+                Some(l) => Some(plugin_key(lk, fi, l)),
+                None => resolved.or_else(|| Some((fi, lk.intern(&format!("{}::{}", f.rel, r.receiver))))),
+            };
             if r.verb == "use" {
                 if let Some(prefix) = &r.path {
                     for a in &r.args {

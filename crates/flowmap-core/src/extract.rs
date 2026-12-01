@@ -54,6 +54,18 @@ pub struct Registration {
     pub line: u32,
     /// An inline `(req, res) => ...` among the handlers: a route, whatever the receiver is.
     pub req_res_inline: bool,
+    /// The function (local node) whose parameter the receiver is: a Fastify plugin
+    /// `async (server) => { server.route(...) }`. Its routes take the prefix it's registered with.
+    pub scope: Option<usize>,
+}
+
+/// `server.register(plugin, { prefix: '/v1' })`
+#[derive(Debug, Clone)]
+pub struct Mount {
+    pub receiver: String,
+    pub scope: Option<usize>,
+    pub target: ArgDesc,
+    pub prefix: Option<String>,
 }
 
 pub enum Import {
@@ -125,6 +137,10 @@ pub struct RawNode {
     pub ret_type: Option<String>,
     /// Functions declared inside this one: name -> local node index.
     pub local_fns: HashMap<String, usize>,
+    /// Identifier parameter names (a Fastify plugin's `server`, an Express setup's `app`).
+    pub params: Vec<String>,
+    /// `return { getProjects, remove: removeProject }`: what a factory's result exposes.
+    pub ret_members: HashMap<String, String>,
     /// Enclosing function node (local index): its locals are visible here too.
     pub parent: Option<usize>,
 }
@@ -152,6 +168,9 @@ pub struct FileFacts {
     /// Calls that may go through such a helper: `setupApiRoute(router, 'put', '/x', [mw], handler)`.
     /// `verb` holds a verb-looking string argument, or "".
     pub helper_calls: Vec<(Callee, Registration)>,
+    pub mounts: Vec<Mount>,
+    /// `server.decorate("services", { project: projectService })`: (name, key, value identifier, enclosing node)
+    pub decorations: Vec<(String, String, String, Option<usize>)>,
     /// `app.setGlobalPrefix('api')`
     pub global_prefix: Option<String>,
     /// Names bound to an Express app or router: `express()`, `Router()`, `express.Router()`,
@@ -163,6 +182,11 @@ pub struct FileFacts {
 }
 
 const ROUTER_TYPES: &[&str] = &["Router", "IRouter", "Express", "Application"];
+const FASTIFY_HOOKS: &[&str] = &["onRequest", "preParsing", "preValidation", "preHandler"];
+
+fn is_router_type(t: &str) -> bool {
+    ROUTER_TYPES.contains(&t) || t.starts_with("Fastify")
+}
 
 /// `express()`, `Router()`, `express.Router()`, `Router({ mergeParams: true })`
 fn creates_router(e: &Expression) -> bool {
@@ -440,6 +464,8 @@ impl<'s> Ex<'s> {
             local_init_calls: HashMap::new(),
             ret_type: None,
             local_fns: HashMap::new(),
+            params: vec![],
+            ret_members: HashMap::new(),
             parent: self.fn_stack.last().copied(),
         };
         self.f.nodes.push(node);
@@ -478,7 +504,8 @@ impl<'s> Ex<'s> {
             });
             for p in &params.items {
                 if let BindingPatternKind::BindingIdentifier(id) = &p.pattern.kind {
-                    if type_ref_name(&p.pattern.type_annotation).is_some_and(|t| ROUTER_TYPES.contains(&t.as_str())) {
+                    self.f.nodes[i].params.push(id.name.to_string());
+                    if type_ref_name(&p.pattern.type_annotation).is_some_and(|t| is_router_type(&t)) {
                         self.f.router_vars.insert(id.name.to_string());
                     }
                     if let Some(t) = type_ref_name(&p.pattern.type_annotation) {
@@ -489,6 +516,63 @@ impl<'s> Ex<'s> {
             self.fn_stack.push(i);
         }
         idx
+    }
+
+    /// A function returning an object literal (`return { getUser, async create() {} }`,
+    /// `(log) => ({ ... })`) is a factory: record what its result exposes, and make inline
+    /// methods their own nodes (`flowService.create`) instead of one giant function.
+    fn factory_object(&mut self, o: &ObjectExpression) -> Vec<(usize, String, u32)> {
+        let Some(&top) = self.fn_stack.last() else { return vec![] };
+        let owner = self.f.nodes[top].name.clone();
+        let mut pending = vec![];
+        for p in &o.properties {
+            if let ObjectPropertyKind::ObjectProperty(p) = p {
+                let Some(k) = p.key.static_name() else { continue };
+                match p.value.get_inner_expression() {
+                    Expression::Identifier(v) => {
+                        self.f.nodes[top].ret_members.insert(k.to_string(), v.name.to_string());
+                    }
+                    v if is_fn(v) => {
+                        let name = format!("{owner}.{k}");
+                        self.names.insert(v.span().start, (name.clone(), "method", p.span));
+                        self.f.nodes[top].ret_members.insert(k.to_string(), name.clone());
+                        pending.push((top, name, v.span().start));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        pending
+    }
+
+    fn link_factory_methods(&mut self, pending: Vec<(usize, String, u32)>) {
+        for (top, name, start) in pending {
+            if let Some(&i) = self.f.span_to_node.get(&start) {
+                self.f.nodes[top].local_fns.insert(name, i);
+            }
+        }
+    }
+
+    /// The innermost enclosing function that has `name` as a parameter.
+    fn param_scope(&self, name: &str) -> Option<usize> {
+        self.fn_stack.iter().rev().copied().find(|&i| self.f.nodes[i].params.iter().any(|p| p == name))
+    }
+
+    /// Fastify route options: `{ onRequest, preHandler, ..., handler }` -> hooks first, then the handler.
+    fn route_options(&mut self, o: &ObjectExpression, label: &str) -> Vec<ArgDesc> {
+        let mut hooks = vec![];
+        let mut handler = vec![];
+        for p in &o.properties {
+            if let ObjectPropertyKind::ObjectProperty(p) = p {
+                match p.key.static_name().as_deref() {
+                    Some(k) if FASTIFY_HOOKS.contains(&k) => hooks.extend(self.arg_desc(&p.value, label, 0)),
+                    Some("handler") => handler.extend(self.arg_desc(&p.value, label, 0)),
+                    _ => {}
+                }
+            }
+        }
+        hooks.extend(handler);
+        hooks
     }
 
     /// An inline `require('./x')` used as a value: bind it to a synthetic local import.
@@ -542,6 +626,7 @@ impl<'s> Ex<'s> {
                 let inner = c.arguments.iter().filter_map(|a| a.as_expression()).flat_map(|a| self.arg_desc(a, label, 1)).collect();
                 vec![ArgDesc::Call(callee, inner)]
             }
+            Expression::ObjectExpression(o) if depth == 0 => self.route_options(o, label),
             Expression::ArrayExpression(arr) if depth == 0 => arr
                 .elements
                 .iter()
@@ -655,7 +740,16 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
 
     fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
         let pushed = self.enter_fn(it.span, None, &it.params, type_ref_name(&it.return_type));
+        // (log) => ({ ... }): a factory with an expression body
+        let pending = match (pushed, it.expression, it.body.statements.first()) {
+            (Some(_), true, Some(Statement::ExpressionStatement(e))) => match e.expression.get_inner_expression() {
+                Expression::ObjectExpression(o) => self.factory_object(o),
+                _ => vec![],
+            },
+            _ => vec![],
+        };
         walk::walk_arrow_function_expression(self, it);
+        self.link_factory_methods(pending);
         if pushed.is_some() {
             self.fn_stack.pop();
         }
@@ -807,7 +901,7 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
         }
         let name = id.name.to_string();
         let module_level = self.fn_stack.is_empty();
-        if it.init.as_ref().is_some_and(creates_router) || type_ref_name(&it.id.type_annotation).is_some_and(|t| ROUTER_TYPES.contains(&t.as_str())) {
+        if it.init.as_ref().is_some_and(creates_router) || type_ref_name(&it.id.type_annotation).is_some_and(|t| is_router_type(&t)) {
             self.f.router_vars.insert(name.clone());
         }
         let ty = type_ref_name(&it.id.type_annotation).or_else(|| it.init.as_ref().and_then(new_class_name));
@@ -903,6 +997,15 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
                 }
             }
         }
+    }
+
+    fn visit_return_statement(&mut self, it: &ReturnStatement<'a>) {
+        let pending = match it.argument.as_ref().map(|e| e.get_inner_expression()) {
+            Some(Expression::ObjectExpression(o)) => self.factory_object(o),
+            _ => vec![],
+        };
+        walk::walk_return_statement(self, it);
+        self.link_factory_methods(pending);
     }
 
     fn visit_assignment_expression(&mut self, it: &AssignmentExpression<'a>) {
@@ -1024,7 +1127,8 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
                     let req_res_inline = rest.iter().any(|e| has_req_res(e));
                     let args = rest.iter().flat_map(|e| self.arg_desc(e, &label, 0)).collect();
                     let line = self.line(it.span.start);
-                    self.f.helper_calls.push((callee, Registration { receiver: recv.name.to_string(), verb, path, args, pos: it.span.start, line, req_res_inline }));
+                    let scope = self.param_scope(recv.name.as_str());
+                    self.f.helper_calls.push((callee, Registration { receiver: recv.name.to_string(), verb, path, args, pos: it.span.start, line, req_res_inline, scope }));
                 }
             }
         }
@@ -1035,6 +1139,77 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
             if verb == "setGlobalPrefix" {
                 self.f.global_prefix = it.arguments.first().and_then(|a| a.as_expression()).and_then(string_value);
             }
+            if let Expression::Identifier(recv) = m.object.get_inner_expression() {
+                let scope = self.param_scope(recv.name.as_str());
+                let args: Vec<&Expression> = it.arguments.iter().filter_map(|a| a.as_expression()).collect();
+                let line = self.line(it.span.start);
+                match (verb, args.first().map(|e| e.get_inner_expression())) {
+                    // server.route({ method: 'GET', url: '/x', onRequest, handler }) (Fastify; hapi uses `path`)
+                    ("route", Some(Expression::ObjectExpression(o))) => {
+                        let prop = |k: &str| o.properties.iter().find_map(|p| match p {
+                            ObjectPropertyKind::ObjectProperty(p) if p.key.static_name().as_deref() == Some(k) => Some(p.value.get_inner_expression()),
+                            _ => None,
+                        });
+                        let path = prop("url").or_else(|| prop("path")).and_then(string_value).filter(|p| p.starts_with('/'));
+                        let methods: Vec<String> = match prop("method") {
+                            Some(Expression::ArrayExpression(a)) => a.elements.iter().filter_map(|e| e.as_expression()).filter_map(string_value).collect(),
+                            Some(e) => string_value(e).into_iter().collect(),
+                            None => vec![],
+                        };
+                        if let (Some(path), false) = (path, methods.is_empty()) {
+                            for m in methods {
+                                let verb = m.to_lowercase();
+                                let label = format!("{} {path}", verb.to_uppercase());
+                                let args = self.route_options(o, &label);
+                                self.f.registrations.push(Registration { receiver: recv.name.to_string(), verb, path: Some(path.clone()), args, pos: it.span.start, line, req_res_inline: true, scope });
+                            }
+                        }
+                    }
+                    // server.register(plugin, { prefix: '/v1' })
+                    ("register", Some(_)) => {
+                        let prefix = args.get(1).and_then(|o| match o.get_inner_expression() {
+                            Expression::ObjectExpression(o) => o.properties.iter().find_map(|p| match p {
+                                ObjectPropertyKind::ObjectProperty(p) if p.key.static_name().as_deref() == Some("prefix") => string_value(p.value.get_inner_expression()),
+                                _ => None,
+                            }),
+                            _ => None,
+                        });
+                        let target = match args[0].get_inner_expression() {
+                            // an inline plugin becomes its own node, so its routes can take the prefix
+                            Expression::ArrowFunctionExpression(a) => {
+                                self.route_cb.insert(a.span.start, "plugin".into());
+                                Some(ArgDesc::Inline(a.span.start))
+                            }
+                            Expression::FunctionExpression(f) => {
+                                self.route_cb.insert(f.span.start, "plugin".into());
+                                Some(ArgDesc::Inline(f.span.start))
+                            }
+                            e => to_callee(e).map(ArgDesc::Ref),
+                        };
+                        if let Some(target) = target {
+                            self.f.mounts.push(Mount { receiver: recv.name.to_string(), scope, target, prefix });
+                        }
+                    }
+                    // server.addHook('onRequest', fn): middleware for the plugin's routes
+                    ("addHook", Some(e)) if string_value(e).is_some_and(|h| FASTIFY_HOOKS.contains(&h.as_str())) => {
+                        let rest: Vec<ArgDesc> = args[1..].iter().flat_map(|e| self.arg_desc(e, "hook", 0)).collect();
+                        self.f.registrations.push(Registration { receiver: recv.name.to_string(), verb: "use".into(), path: None, args: rest, pos: it.span.start, line, req_res_inline: false, scope });
+                    }
+                    // server.decorate("services", { project: projectService })
+                    ("decorate", Some(e)) => {
+                        if let (Some(name), Some(Expression::ObjectExpression(o))) = (string_value(e), args.get(1).map(|e| e.get_inner_expression())) {
+                            for p in &o.properties {
+                                if let ObjectPropertyKind::ObjectProperty(p) = p {
+                                    if let (Some(k), Expression::Identifier(v)) = (p.key.static_name(), p.value.get_inner_expression()) {
+                                        self.f.decorations.push((name.clone(), k.to_string(), v.name.to_string(), self.fn_stack.last().copied()));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
             if let (true, Expression::Identifier(recv)) = (REGISTRARS.contains(&verb), m.object.get_inner_expression()) {
                 let first = it.arguments.first().and_then(|a| a.as_expression()).and_then(string_value);
                 let ok = verb == "use" || first.as_deref().is_some_and(|p| p.starts_with('/'));
@@ -1044,7 +1219,8 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
                     let req_res_inline = rest.iter().any(|e| has_req_res(e));
                     let args = rest.into_iter().flat_map(|e| self.arg_desc(e, &label, 0)).collect();
                     let line = self.line(it.span.start);
-                    self.f.registrations.push(Registration { receiver: recv.name.to_string(), verb: verb.to_string(), path: first, args, pos: it.span.start, line, req_res_inline });
+                    let scope = self.param_scope(recv.name.as_str());
+                    self.f.registrations.push(Registration { receiver: recv.name.to_string(), verb: verb.to_string(), path: first, args, pos: it.span.start, line, req_res_inline, scope });
                 }
             }
         }
