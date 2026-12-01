@@ -1,0 +1,16 @@
+[package]
+name = "flowmap"
+description = "flowmap: point coding agents at the code a task needs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "flowmap"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+flowmap-core = { path = "../flowmap-core" }
+serde_json.workspace = true

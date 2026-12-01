@@ -1,0 +1,8 @@
+fix the user email validation
+orders can be cancelled by other users
+send verification email again when email changes
+401 on protected routes
+password strength rules
+order confirmation email not sent
+the
+health check endpoint
