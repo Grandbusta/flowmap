@@ -1,1 +1,3256 @@
-{"version":2,"root":"/Users/user/Documents/AI-projects/feature-indexer/fixtures/express-app","generatedAt":"unix:1796137901","nodes":{"src/app.ts#GET /health@L10":{"id":"src/app.ts#GET /health@L10","name":"GET /health@L10","kind":"anonymous","file":"src/app.ts","start":10,"end":12,"signature":"(_req, res)","layer":"other","concerns":[],"calls":[],"nameTerms":["get","health","l10","app"],"bodyTerms":["json","ok"],"flows":["health.get"]},"src/controllers/order.controller.ts#cancelOrder":{"id":"src/controllers/order.controller.ts#cancelOrder","name":"cancelOrder","kind":"function","file":"src/controllers/order.controller.ts","start":18,"end":21,"signature":"async function cancelOrder(req: Request, res: Response)","layer":"controller","concerns":[],"calls":["src/services/order.service.ts#OrderService.cancel"],"nameTerms":["delete","order","controller"],"bodyTerms":["request","response","service","user","param","statu","end"],"flows":["orders.cancelOrder"]},"src/controllers/order.controller.ts#listMyOrders":{"id":"src/controllers/order.controller.ts#listMyOrders","name":"listMyOrders","kind":"function","file":"src/controllers/order.controller.ts","start":14,"end":16,"signature":"async function listMyOrders(req: Request, res: Response)","layer":"controller","concerns":[],"calls":["src/services/order.service.ts#OrderService.listForUser"],"nameTerms":["get","order","controller"],"bodyTerms":["request","response","json","service","user"],"flows":["orders.listMyOrders"]},"src/controllers/order.controller.ts#placeOrder":{"id":"src/controllers/order.controller.ts#placeOrder","name":"placeOrder","kind":"function","file":"src/controllers/order.controller.ts","start":9,"end":12,"signature":"async function placeOrder(req: Request, res: Response)","layer":"controller","concerns":[],"calls":["src/services/order.service.ts#OrderService.place"],"nameTerms":["create","order","controller"],"bodyTerms":["request","response","service","user","statu","json"],"flows":["orders.placeOrder"]},"src/controllers/user.controller.ts#UserController.constructor":{"id":"src/controllers/user.controller.ts#UserController.constructor","name":"UserController.constructor","kind":"method","file":"src/controllers/user.controller.ts","start":7,"end":7,"signature":"constructor(private readonly users: UserService) {}","layer":"controller","concerns":[],"calls":[],"nameTerms":["user","controller","constructor"],"bodyTerms":["private","readon","service"],"flows":[]},"src/controllers/user.controller.ts#UserController.create":{"id":"src/controllers/user.controller.ts#UserController.create","name":"UserController.create","kind":"method","file":"src/controllers/user.controller.ts","start":9,"end":12,"signature":"create = async (req: Request, res: Response)","layer":"controller","concerns":[],"calls":["src/services/user.service.ts#UserService.register"],"nameTerms":["user","controller","create"],"bodyTerms":["request","response","register","statu","json"],"flows":["users.create"]},"src/controllers/user.controller.ts#UserController.getById":{"id":"src/controllers/user.controller.ts#UserController.getById","name":"UserController.getById","kind":"method","file":"src/controllers/user.controller.ts","start":14,"end":16,"signature":"getById = async (req: Request, res: Response)","layer":"controller","concerns":[],"calls":["src/services/user.service.ts#UserService.getById"],"nameTerms":["user","controller","get"],"bodyTerms":["request","response","json","param"],"flows":["users.getById"]},"src/controllers/user.controller.ts#UserController.update":{"id":"src/controllers/user.controller.ts#UserController.update","name":"UserController.update","kind":"method","file":"src/controllers/user.controller.ts","start":18,"end":20,"signature":"update = async (req: Request, res: Response)","layer":"controller","concerns":[],"calls":["src/services/user.service.ts#UserService.updateProfile"],"nameTerms":["user","controller","update"],"bodyTerms":["request","response","json","param"],"flows":["users.update"]},"src/controllers/user.controller.ts#UserController.verifyEmail":{"id":"src/controllers/user.controller.ts#UserController.verifyEmail","name":"UserController.verifyEmail","kind":"method","file":"src/controllers/user.controller.ts","start":22,"end":25,"signature":"verifyEmail = async (req: Request, res: Response)","layer":"controller","concerns":["auth"],"calls":["src/services/user.service.ts#UserService.verifyEmail"],"nameTerms":["user","controller","verify","email"],"bodyTerms":["request","response","param","auth","statu","end"],"flows":["users.verifyEmail"]},"src/db/client.ts#db":{"id":"src/db/client.ts#db","name":"db","kind":"object","file":"src/db/client.ts","start":4,"end":10,"signature":"db =","layer":"data","concerns":[],"calls":["src/db/client.ts#db.query"],"nameTerms":["data","client"],"bodyTerms":[],"flows":[]},"src/db/client.ts#db.query":{"id":"src/db/client.ts#db.query","name":"db.query","kind":"method","file":"src/db/client.ts","start":5,"end":9,"signature":"async query<T = Row>(sql: string, params: unknown[] = []): Promise<T[]>","layer":"data","concerns":[],"calls":[],"nameTerms":["data","client"],"bodyTerms":["row","param","table","match","update"],"flows":["orders.placeOrder","orders.listMyOrders","orders.cancelOrder","users.create","users.getById","users.update","users.verifyEmail"]},"src/dto/order.dto.ts#CreateOrderSchema":{"id":"src/dto/order.dto.ts#CreateOrderSchema","name":"CreateOrderSchema","kind":"object","file":"src/dto/order.dto.ts","start":7,"end":16,"signature":"CreateOrderSchema: Schema<CreateOrderInput> =","layer":"validation","concerns":[],"calls":["src/dto/order.dto.ts#CreateOrderSchema.parse"],"nameTerms":["create","order","valid"],"bodyTerms":[],"flows":["orders.placeOrder"]},"src/dto/order.dto.ts#CreateOrderSchema.parse":{"id":"src/dto/order.dto.ts#CreateOrderSchema.parse","name":"CreateOrderSchema.parse","kind":"method","file":"src/dto/order.dto.ts","start":8,"end":15,"signature":"parse(input)","layer":"validation","concerns":["validation","errors"],"calls":["src/errors.ts#ValidationError.constructor"],"nameTerms":["create","order","valid"],"bodyTerms":["item","array","length","error","no","qty","quantity","must","positive"],"flows":["orders.placeOrder"]},"src/dto/user.dto.ts#CreateUserSchema":{"id":"src/dto/user.dto.ts#CreateUserSchema","name":"CreateUserSchema","kind":"object","file":"src/dto/user.dto.ts","start":9,"end":17,"signature":"CreateUserSchema: Schema<CreateUserInput> =","layer":"validation","concerns":[],"calls":["src/dto/user.dto.ts#CreateUserSchema.parse"],"nameTerms":["create","user","valid"],"bodyTerms":[],"flows":["users.create"]},"src/dto/user.dto.ts#CreateUserSchema.parse":{"id":"src/dto/user.dto.ts#CreateUserSchema.parse","name":"CreateUserSchema.parse","kind":"method","file":"src/dto/user.dto.ts","start":10,"end":16,"signature":"parse(input)","layer":"validation","concerns":["validation","errors"],"calls":["src/utils/validators.ts#isValidEmail","src/errors.ts#ValidationError.constructor","src/utils/validators.ts#isStrongPassword"],"nameTerms":["create","user","valid"],"bodyTerms":["record","email","error","strong","password","weak","name","requir"],"flows":["users.create"]},"src/dto/user.dto.ts#UpdateUserSchema":{"id":"src/dto/user.dto.ts#UpdateUserSchema","name":"UpdateUserSchema","kind":"object","file":"src/dto/user.dto.ts","start":19,"end":27,"signature":"UpdateUserSchema: Schema<UpdateUserInput> =","layer":"validation","concerns":[],"calls":["src/dto/user.dto.ts#UpdateUserSchema.parse"],"nameTerms":["update","user","valid"],"bodyTerms":[],"flows":["users.update"]},"src/dto/user.dto.ts#UpdateUserSchema.parse":{"id":"src/dto/user.dto.ts#UpdateUserSchema.parse","name":"UpdateUserSchema.parse","kind":"method","file":"src/dto/user.dto.ts","start":20,"end":26,"signature":"parse(input)","layer":"validation","concerns":["validation","errors"],"calls":["src/utils/validators.ts#isValidEmail","src/errors.ts#ValidationError.constructor"],"nameTerms":["update","user","valid"],"bodyTerms":["record","email","error","name"],"flows":["users.update"]},"src/errors.ts#ValidationError.constructor":{"id":"src/errors.ts#ValidationError.constructor","name":"ValidationError.constructor","kind":"method","file":"src/errors.ts","start":2,"end":4,"signature":"constructor(public readonly field: string, message: string)","layer":"other","concerns":[],"calls":[],"nameTerms":["valid","error","constructor"],"bodyTerms":["public","readon","field","message","super"],"flows":[]},"src/middleware/auth.ts#requireAdmin":{"id":"src/middleware/auth.ts#requireAdmin","name":"requireAdmin","kind":"function","file":"src/middleware/auth.ts","start":14,"end":20,"signature":"function requireAdmin(req: Request, res: Response, next: NextFunction)","layer":"middleware","concerns":["auth","errors"],"calls":[],"nameTerms":["require","auth","middleware"],"bodyTerms":["request","response","user","statu","json","error"],"flows":[]},"src/middleware/auth.ts#requireAuth":{"id":"src/middleware/auth.ts#requireAuth","name":"requireAuth","kind":"function","file":"src/middleware/auth.ts","start":4,"end":12,"signature":"function requireAuth(req: Request, res: Response, next: NextFunction)","layer":"middleware","concerns":["auth","errors"],"calls":["src/utils/jwt.ts#verifyToken"],"nameTerms":["require","auth","middleware"],"bodyTerms":["request","response","payload","verify","header","statu","json","error","user"],"flows":["orders.placeOrder","orders.listMyOrders","orders.cancelOrder","users.getById","users.update"]},"src/middleware/validate.ts#validateBody":{"id":"src/middleware/validate.ts#validateBody","name":"validateBody","kind":"function","file":"src/middleware/validate.ts","start":5,"end":16,"signature":"validateBody = <T>(schema: Schema<T>) => (req: Request, res: Response, next: NextFunction)","layer":"middleware","concerns":["validation","errors"],"calls":[],"nameTerms":["valid","middleware"],"bodyTerms":["request","response","try","catch","error","instanceof","statu","json","field","message"],"flows":["orders.placeOrder","users.create","users.update"]},"src/repositories/order.repository.ts#OrderRepository.insert":{"id":"src/repositories/order.repository.ts#OrderRepository.insert","name":"OrderRepository.insert","kind":"method","file":"src/repositories/order.repository.ts","start":7,"end":10,"signature":"async insert(userId: string, items: OrderItem[]): Promise<OrderRow>","layer":"data","concerns":["persistence"],"calls":["src/db/client.ts#db.query"],"nameTerms":["order","data","create"],"bodyTerms":["user","item","row","rows","value","return"],"flows":["orders.placeOrder"]},"src/repositories/order.repository.ts#OrderRepository.listByUser":{"id":"src/repositories/order.repository.ts#OrderRepository.listByUser","name":"OrderRepository.listByUser","kind":"method","file":"src/repositories/order.repository.ts","start":12,"end":14,"signature":"async listByUser(userId: string): Promise<OrderRow[]>","layer":"data","concerns":["persistence"],"calls":["src/db/client.ts#db.query"],"nameTerms":["order","data","get","user"],"bodyTerms":["row","select"],"flows":["orders.listMyOrders","orders.cancelOrder"]},"src/repositories/order.repository.ts#OrderRepository.setStatus":{"id":"src/repositories/order.repository.ts#OrderRepository.setStatus","name":"OrderRepository.setStatus","kind":"method","file":"src/repositories/order.repository.ts","start":16,"end":18,"signature":"async setStatus(id: string, status: OrderRow['status']): Promise<void>","layer":"data","concerns":["persistence"],"calls":["src/db/client.ts#db.query"],"nameTerms":["order","data","update","statu"],"bodyTerms":["row"],"flows":["orders.cancelOrder"]},"src/repositories/user.repository.ts#UserRepository.findByEmail":{"id":"src/repositories/user.repository.ts#UserRepository.findByEmail","name":"UserRepository.findByEmail","kind":"method","file":"src/repositories/user.repository.ts","start":11,"end":14,"signature":"async findByEmail(email: string): Promise<UserRow | undefined>","layer":"data","concerns":["persistence"],"calls":["src/db/client.ts#db.query"],"nameTerms":["user","data","get","email"],"bodyTerms":["row","rows","select"],"flows":["users.create","users.update"]},"src/repositories/user.repository.ts#UserRepository.findById":{"id":"src/repositories/user.repository.ts#UserRepository.findById","name":"UserRepository.findById","kind":"method","file":"src/repositories/user.repository.ts","start":6,"end":9,"signature":"async findById(id: string): Promise<UserRow | undefined>","layer":"data","concerns":["persistence"],"calls":["src/db/client.ts#db.query"],"nameTerms":["user","data","get"],"bodyTerms":["row","rows","select"],"flows":["orders.placeOrder","users.getById","users.update","users.verifyEmail"]},"src/repositories/user.repository.ts#UserRepository.insert":{"id":"src/repositories/user.repository.ts#UserRepository.insert","name":"UserRepository.insert","kind":"method","file":"src/repositories/user.repository.ts","start":16,"end":19,"signature":"async insert(user: Omit<UserRow, 'id'>): Promise<UserRow>","layer":"data","concerns":["persistence"],"calls":["src/db/client.ts#db.query"],"nameTerms":["user","data","create"],"bodyTerms":["omit","row","rows","email","name","password","hash","value","return"],"flows":["users.create"]},"src/repositories/user.repository.ts#UserRepository.update":{"id":"src/repositories/user.repository.ts#UserRepository.update","name":"UserRepository.update","kind":"method","file":"src/repositories/user.repository.ts","start":21,"end":24,"signature":"async update(id: string, patch: Partial<UserRow>): Promise<UserRow>","layer":"data","concerns":["persistence"],"calls":["src/db/client.ts#db.query"],"nameTerms":["user","data","update"],"bodyTerms":["partial","row","rows","return"],"flows":["users.update","users.verifyEmail"]},"src/services/mailer.ts#Mailer.send":{"id":"src/services/mailer.ts#Mailer.send","name":"Mailer.send","kind":"method","file":"src/services/mailer.ts","start":10,"end":12,"signature":"private async send(to: string, subject: string, body: string): Promise<void>","layer":"service","concerns":[],"calls":[],"nameTerms":["email","notify","service"],"bodyTerms":["subject","console","log"],"flows":["orders.placeOrder","users.create","users.update"]},"src/services/mailer.ts#Mailer.sendOrderConfirmation":{"id":"src/services/mailer.ts#Mailer.sendOrderConfirmation","name":"Mailer.sendOrderConfirmation","kind":"method","file":"src/services/mailer.ts","start":6,"end":8,"signature":"async sendOrderConfirmation(email: string, orderId: string): Promise<void>","layer":"service","concerns":[],"calls":["src/services/mailer.ts#Mailer.send"],"nameTerms":["email","notify","order","confirm","service"],"bodyTerms":["way"],"flows":["orders.placeOrder"]},"src/services/mailer.ts#Mailer.sendVerification":{"id":"src/services/mailer.ts#Mailer.sendVerification","name":"Mailer.sendVerification","kind":"method","file":"src/services/mailer.ts","start":2,"end":4,"signature":"async sendVerification(email: string, token: string): Promise<void>","layer":"service","concerns":["auth"],"calls":["src/services/mailer.ts#Mailer.send"],"nameTerms":["email","notify","verify","service"],"bodyTerms":["auth","your","code"],"flows":["users.create","users.update"]},"src/services/order.service.ts#OrderService.cancel":{"id":"src/services/order.service.ts#OrderService.cancel","name":"OrderService.cancel","kind":"method","file":"src/services/order.service.ts","start":21,"end":25,"signature":"async cancel(userId: string, orderId: string): Promise<void>","layer":"service","concerns":["errors"],"calls":["src/repositories/order.repository.ts#OrderRepository.listByUser","src/repositories/order.repository.ts#OrderRepository.setStatus"],"nameTerms":["order","service","delete"],"bodyTerms":["user","mine","get","error","found","update","statu"],"flows":["orders.cancelOrder"]},"src/services/order.service.ts#OrderService.constructor":{"id":"src/services/order.service.ts#OrderService.constructor","name":"OrderService.constructor","kind":"method","file":"src/services/order.service.ts","start":8,"end":8,"signature":"constructor(private readonly orders: OrderRepository, private readonly users: UserService, private readonly...","layer":"service","concerns":["notification"],"calls":[],"nameTerms":["order","service","constructor"],"bodyTerms":["private","readon","data","user","email"],"flows":[]},"src/services/order.service.ts#OrderService.listForUser":{"id":"src/services/order.service.ts#OrderService.listForUser","name":"OrderService.listForUser","kind":"method","file":"src/services/order.service.ts","start":17,"end":19,"signature":"async listForUser(userId: string): Promise<OrderRow[]>","layer":"service","concerns":[],"calls":["src/repositories/order.repository.ts#OrderRepository.listByUser"],"nameTerms":["order","service","get","user"],"bodyTerms":["row"],"flows":["orders.listMyOrders"]},"src/services/order.service.ts#OrderService.place":{"id":"src/services/order.service.ts#OrderService.place","name":"OrderService.place","kind":"method","file":"src/services/order.service.ts","start":10,"end":15,"signature":"async place(userId: string, input: CreateOrderInput): Promise<OrderRow>","layer":"service","concerns":["notification"],"calls":["src/services/user.service.ts#UserService.getById","src/repositories/order.repository.ts#OrderRepository.insert","src/services/mailer.ts#Mailer.sendOrderConfirmation"],"nameTerms":["order","service","create"],"bodyTerms":["user","row","get","item","email","notify","confirm"],"flows":["orders.placeOrder"]},"src/services/user.service.ts#UserService.constructor":{"id":"src/services/user.service.ts#UserService.constructor","name":"UserService.constructor","kind":"method","file":"src/services/user.service.ts","start":9,"end":9,"signature":"constructor(private readonly repo: UserRepository, private readonly mailer: Mailer) {}","layer":"service","concerns":["notification"],"calls":[],"nameTerms":["user","service","constructor"],"bodyTerms":["private","readon","data","email"],"flows":[]},"src/services/user.service.ts#UserService.getById":{"id":"src/services/user.service.ts#UserService.getById","name":"UserService.getById","kind":"method","file":"src/services/user.service.ts","start":20,"end":24,"signature":"async getById(id: string): Promise<UserRow>","layer":"service","concerns":["persistence","errors"],"calls":["src/repositories/user.repository.ts#UserRepository.findById"],"nameTerms":["user","service","get"],"bodyTerms":["row","data","error","found"],"flows":["orders.placeOrder","users.getById","users.update","users.verifyEmail"]},"src/services/user.service.ts#UserService.register":{"id":"src/services/user.service.ts#UserService.register","name":"UserService.register","kind":"method","file":"src/services/user.service.ts","start":11,"end":18,"signature":"async register(input: CreateUserInput): Promise<UserRow>","layer":"service","concerns":["auth","persistence","notification","crypto","errors"],"calls":["src/utils/validators.ts#normalizeEmail","src/repositories/user.repository.ts#UserRepository.findByEmail","src/utils/crypto.ts#randomToken","src/repositories/user.repository.ts#UserRepository.insert","src/utils/crypto.ts#hashPassword","src/services/mailer.ts#Mailer.sendVerification"],"nameTerms":["user","service","register"],"bodyTerms":["create","row","email","normalize","data","get","error","conflict","already","auth","random","name","password","hash","verify","notify"],"flows":["users.create"]},"src/services/user.service.ts#UserService.updateProfile":{"id":"src/services/user.service.ts#UserService.updateProfile","name":"UserService.updateProfile","kind":"method","file":"src/services/user.service.ts","start":26,"end":38,"signature":"async updateProfile(id: string, input: UpdateUserInput): Promise<UserRow>","layer":"service","concerns":["auth","persistence","notification","crypto","errors"],"calls":["src/services/user.service.ts#UserService.getById","src/utils/validators.ts#normalizeEmail","src/repositories/user.repository.ts#UserRepository.findByEmail","src/utils/crypto.ts#randomToken","src/services/mailer.ts#Mailer.sendVerification","src/repositories/user.repository.ts#UserRepository.update"],"nameTerms":["user","service","update"],"bodyTerms":["row","current","get","partial","name","email","normalize","data","error","conflict","already","use","verify","auth","random","notify"],"flows":["users.update"]},"src/services/user.service.ts#UserService.verifyEmail":{"id":"src/services/user.service.ts#UserService.verifyEmail","name":"UserService.verifyEmail","kind":"method","file":"src/services/user.service.ts","start":40,"end":44,"signature":"async verifyEmail(id: string, token: string): Promise<void>","layer":"service","concerns":["validation","auth","persistence","errors"],"calls":["src/services/user.service.ts#UserService.getById","src/errors.ts#ValidationError.constructor","src/repositories/user.repository.ts#UserRepository.update"],"nameTerms":["user","service","verify","email"],"bodyTerms":["auth","get","error","valid","data","update"],"flows":["users.verifyEmail"]},"src/utils/crypto.ts#hashPassword":{"id":"src/utils/crypto.ts#hashPassword","name":"hashPassword","kind":"function","file":"src/utils/crypto.ts","start":3,"end":5,"signature":"function hashPassword(password: string): string","layer":"util","concerns":["crypto"],"calls":[],"nameTerms":["hash","password","util"],"bodyTerms":["create","sha256","update","digest","hex"],"flows":["users.create"]},"src/utils/crypto.ts#randomToken":{"id":"src/utils/crypto.ts#randomToken","name":"randomToken","kind":"function","file":"src/utils/crypto.ts","start":7,"end":9,"signature":"function randomToken(): string","layer":"util","concerns":["crypto"],"calls":[],"nameTerms":["random","auth","util","hash"],"bodyTerms":["byte","hex"],"flows":["users.create","users.update"]},"src/utils/jwt.ts#verifyToken":{"id":"src/utils/jwt.ts#verifyToken","name":"verifyToken","kind":"function","file":"src/utils/jwt.ts","start":3,"end":7,"signature":"function verifyToken(token: string): TokenPayload | null","layer":"util","concerns":["auth"],"calls":[],"nameTerms":["verify","auth","util"],"bodyTerms":["payload","start","bearer","user","slice","split"],"flows":["orders.placeOrder","orders.listMyOrders","orders.cancelOrder","users.getById","users.update"]},"src/utils/validators.ts#isStrongPassword":{"id":"src/utils/validators.ts#isStrongPassword","name":"isStrongPassword","kind":"function","file":"src/utils/validators.ts","start":11,"end":13,"signature":"function isStrongPassword(password: string): boolean","layer":"validation","concerns":["validation"],"calls":[],"nameTerms":["strong","password","util","valid"],"bodyTerms":["typeof","length","test"],"flows":["users.create"]},"src/utils/validators.ts#isValidEmail":{"id":"src/utils/validators.ts#isValidEmail","name":"isValidEmail","kind":"function","file":"src/utils/validators.ts","start":3,"end":5,"signature":"function isValidEmail(email: string): boolean","layer":"validation","concerns":["validation"],"calls":[],"nameTerms":["valid","email","util"],"bodyTerms":["typeof","re","test"],"flows":["users.create","users.update"]},"src/utils/validators.ts#normalizeEmail":{"id":"src/utils/validators.ts#normalizeEmail","name":"normalizeEmail","kind":"function","file":"src/utils/validators.ts","start":7,"end":9,"signature":"function normalizeEmail(email: string): string","layer":"validation","concerns":[],"calls":[],"nameTerms":["normalize","email","util","valid"],"bodyTerms":["trim","lower","case"],"flows":["users.create","users.update"]}},"flows":[{"id":"health.get","kind":"http","method":"GET","path":"/health","file":"src/app.ts","line":10,"steps":[{"id":"src/app.ts#GET /health@L10","depth":0,"role":"handler"}],"terms":{"app":3.0,"get":3.0,"health":3.0,"l10":3.0}},{"id":"orders.placeOrder","kind":"http","method":"POST","path":"/api/orders","file":"src/routes/order.routes.ts","line":10,"steps":[{"id":"src/middleware/auth.ts#requireAuth","depth":0,"role":"middleware"},{"id":"src/utils/jwt.ts#verifyToken","depth":1,"role":"call"},{"id":"src/middleware/validate.ts#validateBody","depth":0,"role":"middleware"},{"id":"src/dto/order.dto.ts#CreateOrderSchema","depth":1,"role":"arg"},{"id":"src/dto/order.dto.ts#CreateOrderSchema.parse","depth":2,"role":"call"},{"id":"src/controllers/order.controller.ts#placeOrder","depth":0,"role":"handler"},{"id":"src/services/order.service.ts#OrderService.place","depth":1,"role":"call"},{"id":"src/services/user.service.ts#UserService.getById","depth":2,"role":"call"},{"id":"src/repositories/user.repository.ts#UserRepository.findById","depth":3,"role":"call"},{"id":"src/db/client.ts#db.query","depth":4,"role":"call"},{"id":"src/repositories/order.repository.ts#OrderRepository.insert","depth":2,"role":"call"},{"id":"src/services/mailer.ts#Mailer.sendOrderConfirmation","depth":2,"role":"call"},{"id":"src/services/mailer.ts#Mailer.send","depth":3,"role":"call"}],"terms":{"auth":1.05,"client":0.6,"confirm":0.8999999999999999,"controller":3.0,"create":3.0,"data":0.8999999999999999,"email":0.8999999999999999,"error":1.0,"get":0.8999999999999999,"middleware":1.0,"notify":1.0,"order":3.0,"require":1.0,"service":1.05,"user":0.8999999999999999,"util":1.05,"valid":1.0,"verify":1.05}},{"id":"orders.listMyOrders","kind":"http","method":"GET","path":"/api/orders","file":"src/routes/order.routes.ts","line":11,"steps":[{"id":"src/middleware/auth.ts#requireAuth","depth":0,"role":"middleware"},{"id":"src/utils/jwt.ts#verifyToken","depth":1,"role":"call"},{"id":"src/controllers/order.controller.ts#listMyOrders","depth":0,"role":"handler"},{"id":"src/services/order.service.ts#OrderService.listForUser","depth":1,"role":"call"},{"id":"src/repositories/order.repository.ts#OrderRepository.listByUser","depth":2,"role":"call"},{"id":"src/db/client.ts#db.query","depth":3,"role":"call"}],"terms":{"auth":1.05,"client":0.75,"controller":3.0,"data":0.8999999999999999,"error":1.0,"get":3.0,"middleware":1.0,"order":3.0,"require":1.0,"service":1.05,"user":1.05,"util":1.05,"verify":1.05}},{"id":"orders.cancelOrder","kind":"http","method":"DELETE","path":"/api/orders/:id","file":"src/routes/order.routes.ts","line":12,"steps":[{"id":"src/middleware/auth.ts#requireAuth","depth":0,"role":"middleware"},{"id":"src/utils/jwt.ts#verifyToken","depth":1,"role":"call"},{"id":"src/controllers/order.controller.ts#cancelOrder","depth":0,"role":"handler"},{"id":"src/services/order.service.ts#OrderService.cancel","depth":1,"role":"call"},{"id":"src/repositories/order.repository.ts#OrderRepository.listByUser","depth":2,"role":"call"},{"id":"src/db/client.ts#db.query","depth":3,"role":"call"},{"id":"src/repositories/order.repository.ts#OrderRepository.setStatus","depth":2,"role":"call"}],"terms":{"auth":1.05,"client":0.75,"controller":3.0,"data":0.8999999999999999,"delete":3.0,"error":1.0,"get":0.8999999999999999,"middleware":1.0,"order":3.0,"require":1.0,"service":1.05,"statu":0.8999999999999999,"update":0.8999999999999999,"user":0.8999999999999999,"util":1.05,"verify":1.05}},{"id":"users.create","kind":"http","method":"POST","path":"/api/users","file":"src/routes/user.routes.ts","line":9,"steps":[{"id":"src/middleware/validate.ts#validateBody","depth":0,"role":"middleware"},{"id":"src/dto/user.dto.ts#CreateUserSchema","depth":1,"role":"arg"},{"id":"src/dto/user.dto.ts#CreateUserSchema.parse","depth":2,"role":"call"},{"id":"src/utils/validators.ts#isValidEmail","depth":3,"role":"call"},{"id":"src/utils/validators.ts#isStrongPassword","depth":3,"role":"call"},{"id":"src/controllers/user.controller.ts#UserController.create","depth":0,"role":"handler"},{"id":"src/services/user.service.ts#UserService.register","depth":1,"role":"call"},{"id":"src/utils/validators.ts#normalizeEmail","depth":2,"role":"call"},{"id":"src/repositories/user.repository.ts#UserRepository.findByEmail","depth":2,"role":"call"},{"id":"src/db/client.ts#db.query","depth":3,"role":"call"},{"id":"src/utils/crypto.ts#randomToken","depth":2,"role":"call"},{"id":"src/repositories/user.repository.ts#UserRepository.insert","depth":2,"role":"call"},{"id":"src/utils/crypto.ts#hashPassword","depth":2,"role":"call"},{"id":"src/services/mailer.ts#Mailer.sendVerification","depth":2,"role":"call"},{"id":"src/services/mailer.ts#Mailer.send","depth":3,"role":"call"}],"terms":{"auth":1.0,"client":0.75,"controller":3.0,"create":3.0,"data":1.0,"email":0.8999999999999999,"error":1.0,"get":0.8999999999999999,"hash":1.0,"middleware":1.0,"normalize":0.8999999999999999,"notify":1.0,"password":0.8999999999999999,"random":0.8999999999999999,"register":1.05,"service":1.05,"strong":0.75,"user":3.0,"util":0.8999999999999999,"valid":1.0,"verify":0.8999999999999999}},{"id":"users.getById","kind":"http","method":"GET","path":"/api/users/:id","file":"src/routes/user.routes.ts","line":10,"steps":[{"id":"src/middleware/auth.ts#requireAuth","depth":0,"role":"middleware"},{"id":"src/utils/jwt.ts#verifyToken","depth":1,"role":"call"},{"id":"src/controllers/user.controller.ts#UserController.getById","depth":0,"role":"handler"},{"id":"src/services/user.service.ts#UserService.getById","depth":1,"role":"call"},{"id":"src/repositories/user.repository.ts#UserRepository.findById","depth":2,"role":"call"},{"id":"src/db/client.ts#db.query","depth":3,"role":"call"}],"terms":{"auth":1.05,"client":0.75,"controller":3.0,"data":1.0,"error":1.0,"get":3.0,"middleware":1.0,"require":1.0,"service":1.05,"user":3.0,"util":1.05,"verify":1.05}},{"id":"users.update","kind":"http","method":"PATCH","path":"/api/users/:id","file":"src/routes/user.routes.ts","line":11,"steps":[{"id":"src/middleware/auth.ts#requireAuth","depth":0,"role":"middleware"},{"id":"src/utils/jwt.ts#verifyToken","depth":1,"role":"call"},{"id":"src/middleware/validate.ts#validateBody","depth":0,"role":"middleware"},{"id":"src/dto/user.dto.ts#UpdateUserSchema","depth":1,"role":"arg"},{"id":"src/dto/user.dto.ts#UpdateUserSchema.parse","depth":2,"role":"call"},{"id":"src/utils/validators.ts#isValidEmail","depth":3,"role":"call"},{"id":"src/controllers/user.controller.ts#UserController.update","depth":0,"role":"handler"},{"id":"src/services/user.service.ts#UserService.updateProfile","depth":1,"role":"call"},{"id":"src/services/user.service.ts#UserService.getById","depth":2,"role":"call"},{"id":"src/repositories/user.repository.ts#UserRepository.findById","depth":3,"role":"call"},{"id":"src/db/client.ts#db.query","depth":4,"role":"call"},{"id":"src/utils/validators.ts#normalizeEmail","depth":2,"role":"call"},{"id":"src/repositories/user.repository.ts#UserRepository.findByEmail","depth":2,"role":"call"},{"id":"src/utils/crypto.ts#randomToken","depth":2,"role":"call"},{"id":"src/services/mailer.ts#Mailer.sendVerification","depth":2,"role":"call"},{"id":"src/services/mailer.ts#Mailer.send","depth":3,"role":"call"},{"id":"src/repositories/user.repository.ts#UserRepository.update","depth":2,"role":"call"}],"terms":{"auth":1.05,"client":0.6,"controller":3.0,"data":1.0,"email":0.8999999999999999,"error":1.0,"get":0.8999999999999999,"hash":1.0,"middleware":1.0,"normalize":0.8999999999999999,"notify":1.0,"random":0.8999999999999999,"require":1.0,"service":1.05,"update":3.0,"user":3.0,"util":1.05,"valid":1.0,"verify":1.05}},{"id":"users.verifyEmail","kind":"http","method":"POST","path":"/api/users/:id/verify-email","file":"src/routes/user.routes.ts","line":12,"steps":[{"id":"src/controllers/user.controller.ts#UserController.verifyEmail","depth":0,"role":"handler"},{"id":"src/services/user.service.ts#UserService.verifyEmail","depth":1,"role":"call"},{"id":"src/services/user.service.ts#UserService.getById","depth":2,"role":"call"},{"id":"src/repositories/user.repository.ts#UserRepository.findById","depth":3,"role":"call"},{"id":"src/db/client.ts#db.query","depth":4,"role":"call"},{"id":"src/repositories/user.repository.ts#UserRepository.update","depth":2,"role":"call"}],"terms":{"auth":1.0,"client":0.6,"controller":3.0,"create":2.0,"data":1.0,"email":3.0,"error":1.0,"get":0.8999999999999999,"service":1.05,"update":0.8999999999999999,"user":3.0,"valid":1.0,"verify":3.0}}],"files":{"src/app.ts":{"len":35,"tf":{"app":7,"expres":4,"get":1,"health":1,"json":2,"ok":1,"order":4,"route":4,"router":4,"use":3,"user":4}},"src/controllers/order.controller.ts":{"len":68,"tf":{"controller":3,"create":2,"data":4,"delete":2,"email":3,"end":1,"expres":1,"get":2,"json":2,"order":16,"param":1,"request":4,"response":4,"service":11,"statu":2,"user":10}},"src/controllers/user.controller.ts":{"len":75,"tf":{"auth":1,"constructor":1,"controller":5,"create":1,"data":4,"email":5,"end":1,"expres":1,"get":2,"json":3,"param":3,"private":1,"readon":1,"register":1,"request":5,"response":5,"service":8,"statu":2,"update":2,"user":21,"verify":2}},"src/db/client.ts":{"len":21,"tf":{"client":1,"data":5,"match":1,"order":1,"param":2,"record":2,"row":3,"table":4,"update":1,"user":1}},"src/dto/order.dto.ts":{"len":52,"tf":{"array":2,"create":3,"error":6,"item":14,"length":1,"must":1,"no":1,"order":7,"positive":1,"qty":3,"quantity":1,"sku":1,"user":1,"valid":10}},"src/dto/user.dto.ts":{"len":84,"tf":{"create":3,"email":16,"error":10,"name":9,"password":8,"record":2,"requir":1,"strong":2,"update":3,"user":7,"util":1,"valid":21,"weak":1}},"src/errors.ts":{"len":20,"tf":{"conflict":1,"constructor":1,"error":7,"extend":3,"field":1,"found":1,"message":2,"public":1,"readon":1,"super":1,"valid":1}},"src/middleware/auth.ts":{"len":38,"tf":{"auth":13,"error":2,"expres":1,"header":1,"json":2,"middleware":1,"payload":3,"request":3,"require":2,"response":3,"statu":2,"user":2,"util":1,"verify":2}},"src/middleware/validate.ts":{"len":36,"tf":{"catch":1,"error":9,"expres":1,"field":2,"instanceof":1,"json":1,"message":1,"middleware":1,"request":2,"response":2,"statu":1,"try":1,"user":1,"valid":12}},"src/repositories/order.repository.ts":{"len":69,"tf":{"client":1,"create":3,"data":11,"delete":1,"get":1,"item":7,"order":15,"return":1,"row":6,"rows":2,"select":1,"statu":6,"update":3,"user":8,"valid":2,"value":1}},"src/repositories/user.repository.ts":{"len":91,"tf":{"auth":1,"client":1,"create":2,"data":14,"email":8,"get":2,"hash":3,"name":3,"omit":1,"partial":1,"password":3,"return":2,"row":11,"rows":8,"select":2,"update":5,"user":21,"value":1,"verify":2}},"src/routes/order.routes.ts":{"len":54,"tf":{"auth":3,"controller":2,"create":5,"delete":3,"expres":1,"get":3,"middleware":2,"order":16,"require":2,"route":2,"router":7,"use":1,"valid":7}},"src/routes/user.routes.ts":{"len":68,"tf":{"auth":4,"controller":7,"create":5,"email":2,"expres":1,"get":2,"middleware":2,"require":3,"route":2,"router":7,"update":4,"user":17,"valid":10,"verify":2}},"src/services/mailer.ts":{"len":34,"tf":{"auth":2,"code":1,"confirm":2,"console":1,"email":8,"log":1,"notify":5,"order":5,"private":1,"service":1,"subject":2,"verify":2,"way":1,"your":2}},"src/services/order.service.ts":{"len":93,"tf":{"confirm":1,"constructor":1,"create":4,"data":4,"delete":2,"email":6,"error":4,"found":3,"get":4,"item":1,"mine":2,"notify":1,"order":24,"private":3,"readon":3,"row":3,"service":6,"statu":1,"update":1,"user":17,"valid":2}},"src/services/user.service.ts":{"len":184,"tf":{"already":2,"auth":15,"conflict":3,"constructor":1,"create":3,"current":3,"data":11,"email":32,"error":12,"found":3,"get":6,"hash":4,"name":5,"normalize":4,"notify":2,"partial":1,"password":4,"private":2,"random":3,"readon":2,"register":2,"row":5,"service":3,"update":11,"use":1,"user":24,"util":2,"valid":6,"verify":12}},"src/utils/crypto.ts":{"len":22,"tf":{"auth":1,"byte":2,"create":2,"digest":1,"hash":5,"hex":2,"password":3,"random":3,"sha256":1,"update":1,"util":1}},"src/utils/jwt.ts":{"len":28,"tf":{"auth":14,"bearer":1,"payload":2,"slice":1,"split":1,"start":1,"user":6,"util":1,"verify":1}},"src/utils/validators.ts":{"len":29,"tf":{"case":1,"email":9,"length":1,"lower":1,"normalize":1,"password":5,"re":2,"strong":1,"test":2,"trim":1,"typeof":2,"util":1,"valid":2}}}}
+{
+  "version": 3,
+  "root": "/Users/user/Documents/AI-projects/feature-indexer/fixtures/express-app",
+  "generatedAt": "unix:1796148361",
+  "nodes": {
+    "src/app.ts#GET /health@L10": {
+      "id": "src/app.ts#GET /health@L10",
+      "name": "GET /health@L10",
+      "kind": "anonymous",
+      "file": "src/app.ts",
+      "start": 10,
+      "end": 12,
+      "signature": "(_req, res)",
+      "layer": "other",
+      "concerns": [],
+      "calls": [],
+      "nameTerms": [
+        "get",
+        "health",
+        "l10",
+        "app"
+      ],
+      "bodyTerms": [
+        "req",
+        "res",
+        "json",
+        "ok",
+        "true"
+      ],
+      "flows": [
+        "health.get"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "get",
+        "health",
+        "l10"
+      ],
+      "testFile": false
+    },
+    "src/controllers/order.controller.ts#cancelOrder": {
+      "id": "src/controllers/order.controller.ts#cancelOrder",
+      "name": "cancelOrder",
+      "kind": "function",
+      "file": "src/controllers/order.controller.ts",
+      "start": 18,
+      "end": 21,
+      "signature": "async function cancelOrder(req: Request, res: Response)",
+      "layer": "controller",
+      "concerns": [],
+      "calls": [
+        "src/services/order.service.ts#OrderService.cancel"
+      ],
+      "nameTerms": [
+        "delete",
+        "order",
+        "controller"
+      ],
+      "bodyTerms": [
+        "async",
+        "funct",
+        "req",
+        "request",
+        "res",
+        "response",
+        "await",
+        "service",
+        "any",
+        "user",
+        "param",
+        "statu",
+        "end"
+      ],
+      "flows": [
+        "orders.cancelOrder"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "delete",
+        "order"
+      ],
+      "testFile": false
+    },
+    "src/controllers/order.controller.ts#listMyOrders": {
+      "id": "src/controllers/order.controller.ts#listMyOrders",
+      "name": "listMyOrders",
+      "kind": "function",
+      "file": "src/controllers/order.controller.ts",
+      "start": 14,
+      "end": 16,
+      "signature": "async function listMyOrders(req: Request, res: Response)",
+      "layer": "controller",
+      "concerns": [],
+      "calls": [
+        "src/services/order.service.ts#OrderService.listForUser"
+      ],
+      "nameTerms": [
+        "get",
+        "order",
+        "controller"
+      ],
+      "bodyTerms": [
+        "async",
+        "funct",
+        "req",
+        "request",
+        "res",
+        "response",
+        "json",
+        "await",
+        "service",
+        "user",
+        "any"
+      ],
+      "flows": [
+        "orders.listMyOrders"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "get",
+        "order"
+      ],
+      "testFile": false
+    },
+    "src/controllers/order.controller.ts#placeOrder": {
+      "id": "src/controllers/order.controller.ts#placeOrder",
+      "name": "placeOrder",
+      "kind": "function",
+      "file": "src/controllers/order.controller.ts",
+      "start": 9,
+      "end": 12,
+      "signature": "async function placeOrder(req: Request, res: Response)",
+      "layer": "controller",
+      "concerns": [],
+      "calls": [
+        "src/services/order.service.ts#OrderService.place"
+      ],
+      "nameTerms": [
+        "create",
+        "order",
+        "controller"
+      ],
+      "bodyTerms": [
+        "async",
+        "funct",
+        "req",
+        "request",
+        "res",
+        "response",
+        "const",
+        "await",
+        "service",
+        "any",
+        "user",
+        "body",
+        "statu",
+        "json"
+      ],
+      "flows": [
+        "orders.placeOrder"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "create",
+        "order"
+      ],
+      "testFile": false
+    },
+    "src/controllers/user.controller.ts#UserController.constructor": {
+      "id": "src/controllers/user.controller.ts#UserController.constructor",
+      "name": "UserController.constructor",
+      "kind": "method",
+      "file": "src/controllers/user.controller.ts",
+      "start": 7,
+      "end": 7,
+      "signature": "constructor(private readonly users: UserService) {}",
+      "layer": "controller",
+      "concerns": [],
+      "calls": [],
+      "nameTerms": [
+        "user",
+        "controller",
+        "constructor"
+      ],
+      "bodyTerms": [
+        "private",
+        "readon",
+        "service"
+      ],
+      "flows": [],
+      "concernTerms": [],
+      "ownTerms": [
+        "constructor"
+      ],
+      "testFile": false
+    },
+    "src/controllers/user.controller.ts#UserController.create": {
+      "id": "src/controllers/user.controller.ts#UserController.create",
+      "name": "UserController.create",
+      "kind": "method",
+      "file": "src/controllers/user.controller.ts",
+      "start": 9,
+      "end": 12,
+      "signature": "create = async (req: Request, res: Response)",
+      "layer": "controller",
+      "concerns": [],
+      "calls": [
+        "src/services/user.service.ts#UserService.register"
+      ],
+      "nameTerms": [
+        "user",
+        "controller",
+        "create"
+      ],
+      "bodyTerms": [
+        "async",
+        "req",
+        "request",
+        "res",
+        "response",
+        "const",
+        "await",
+        "register",
+        "body",
+        "statu",
+        "json"
+      ],
+      "flows": [
+        "users.create"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "create"
+      ],
+      "testFile": false
+    },
+    "src/controllers/user.controller.ts#UserController.getById": {
+      "id": "src/controllers/user.controller.ts#UserController.getById",
+      "name": "UserController.getById",
+      "kind": "method",
+      "file": "src/controllers/user.controller.ts",
+      "start": 14,
+      "end": 16,
+      "signature": "getById = async (req: Request, res: Response)",
+      "layer": "controller",
+      "concerns": [],
+      "calls": [
+        "src/services/user.service.ts#UserService.getById"
+      ],
+      "nameTerms": [
+        "user",
+        "controller",
+        "get"
+      ],
+      "bodyTerms": [
+        "async",
+        "req",
+        "request",
+        "res",
+        "response",
+        "json",
+        "await",
+        "param"
+      ],
+      "flows": [
+        "users.getById"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "get"
+      ],
+      "testFile": false
+    },
+    "src/controllers/user.controller.ts#UserController.update": {
+      "id": "src/controllers/user.controller.ts#UserController.update",
+      "name": "UserController.update",
+      "kind": "method",
+      "file": "src/controllers/user.controller.ts",
+      "start": 18,
+      "end": 20,
+      "signature": "update = async (req: Request, res: Response)",
+      "layer": "controller",
+      "concerns": [],
+      "calls": [
+        "src/services/user.service.ts#UserService.updateProfile"
+      ],
+      "nameTerms": [
+        "user",
+        "controller",
+        "update"
+      ],
+      "bodyTerms": [
+        "async",
+        "req",
+        "request",
+        "res",
+        "response",
+        "json",
+        "await",
+        "param",
+        "body"
+      ],
+      "flows": [
+        "users.update"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "update"
+      ],
+      "testFile": false
+    },
+    "src/controllers/user.controller.ts#UserController.verifyEmail": {
+      "id": "src/controllers/user.controller.ts#UserController.verifyEmail",
+      "name": "UserController.verifyEmail",
+      "kind": "method",
+      "file": "src/controllers/user.controller.ts",
+      "start": 22,
+      "end": 25,
+      "signature": "verifyEmail = async (req: Request, res: Response)",
+      "layer": "controller",
+      "concerns": [
+        "auth"
+      ],
+      "calls": [
+        "src/services/user.service.ts#UserService.verifyEmail"
+      ],
+      "nameTerms": [
+        "user",
+        "controller",
+        "verify",
+        "email"
+      ],
+      "bodyTerms": [
+        "async",
+        "req",
+        "request",
+        "res",
+        "response",
+        "await",
+        "param",
+        "body",
+        "auth",
+        "statu",
+        "end"
+      ],
+      "flows": [
+        "users.verifyEmail"
+      ],
+      "concernTerms": [
+        "auth"
+      ],
+      "ownTerms": [
+        "verify",
+        "email"
+      ],
+      "testFile": false
+    },
+    "src/db/client.ts#db": {
+      "id": "src/db/client.ts#db",
+      "name": "db",
+      "kind": "object",
+      "file": "src/db/client.ts",
+      "start": 4,
+      "end": 10,
+      "signature": "db =",
+      "layer": "data",
+      "concerns": [],
+      "calls": [
+        "src/db/client.ts#db.query"
+      ],
+      "nameTerms": [
+        "data",
+        "client"
+      ],
+      "bodyTerms": [],
+      "flows": [],
+      "concernTerms": [],
+      "ownTerms": [
+        "data"
+      ],
+      "testFile": false
+    },
+    "src/db/client.ts#db.query": {
+      "id": "src/db/client.ts#db.query",
+      "name": "db.query",
+      "kind": "method",
+      "file": "src/db/client.ts",
+      "start": 5,
+      "end": 9,
+      "signature": "async query<T = Row>(sql: string, params: unknown[] = []): Promise<T[]>",
+      "layer": "data",
+      "concerns": [],
+      "calls": [],
+      "nameTerms": [
+        "data",
+        "client"
+      ],
+      "bodyTerms": [
+        "row",
+        "string",
+        "param",
+        "unknown",
+        "promise",
+        "const",
+        "table",
+        "match",
+        "update",
+        "void",
+        "return"
+      ],
+      "flows": [
+        "orders.placeOrder",
+        "orders.listMyOrders",
+        "orders.cancelOrder",
+        "users.create",
+        "users.getById",
+        "users.update",
+        "users.verifyEmail"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "data"
+      ],
+      "testFile": false
+    },
+    "src/dto/order.dto.ts#CreateOrderSchema": {
+      "id": "src/dto/order.dto.ts#CreateOrderSchema",
+      "name": "CreateOrderSchema",
+      "kind": "object",
+      "file": "src/dto/order.dto.ts",
+      "start": 7,
+      "end": 16,
+      "signature": "CreateOrderSchema: Schema<CreateOrderInput> =",
+      "layer": "validation",
+      "concerns": [],
+      "calls": [
+        "src/dto/order.dto.ts#CreateOrderSchema.parse"
+      ],
+      "nameTerms": [
+        "create",
+        "order",
+        "valid"
+      ],
+      "bodyTerms": [],
+      "flows": [
+        "orders.placeOrder"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "create",
+        "order",
+        "valid"
+      ],
+      "testFile": false
+    },
+    "src/dto/order.dto.ts#CreateOrderSchema.parse": {
+      "id": "src/dto/order.dto.ts#CreateOrderSchema.parse",
+      "name": "CreateOrderSchema.parse",
+      "kind": "method",
+      "file": "src/dto/order.dto.ts",
+      "start": 8,
+      "end": 15,
+      "signature": "parse(input)",
+      "layer": "validation",
+      "concerns": [
+        "validation",
+        "errors"
+      ],
+      "calls": [
+        "src/errors.ts#ValidationError.constructor"
+      ],
+      "nameTerms": [
+        "create",
+        "order",
+        "valid"
+      ],
+      "bodyTerms": [
+        "input",
+        "const",
+        "body",
+        "item",
+        "if",
+        "array",
+        "length",
+        "error",
+        "new",
+        "no",
+        "qty",
+        "quantity",
+        "must",
+        "positive",
+        "return"
+      ],
+      "flows": [
+        "orders.placeOrder"
+      ],
+      "concernTerms": [
+        "valid",
+        "error"
+      ],
+      "ownTerms": [
+        "valid"
+      ],
+      "testFile": false
+    },
+    "src/dto/user.dto.ts#CreateUserSchema": {
+      "id": "src/dto/user.dto.ts#CreateUserSchema",
+      "name": "CreateUserSchema",
+      "kind": "object",
+      "file": "src/dto/user.dto.ts",
+      "start": 9,
+      "end": 17,
+      "signature": "CreateUserSchema: Schema<CreateUserInput> =",
+      "layer": "validation",
+      "concerns": [],
+      "calls": [
+        "src/dto/user.dto.ts#CreateUserSchema.parse"
+      ],
+      "nameTerms": [
+        "create",
+        "user",
+        "valid"
+      ],
+      "bodyTerms": [],
+      "flows": [
+        "users.create"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "create",
+        "user",
+        "valid"
+      ],
+      "testFile": false
+    },
+    "src/dto/user.dto.ts#CreateUserSchema.parse": {
+      "id": "src/dto/user.dto.ts#CreateUserSchema.parse",
+      "name": "CreateUserSchema.parse",
+      "kind": "method",
+      "file": "src/dto/user.dto.ts",
+      "start": 10,
+      "end": 16,
+      "signature": "parse(input)",
+      "layer": "validation",
+      "concerns": [
+        "validation",
+        "errors"
+      ],
+      "calls": [
+        "src/utils/validators.ts#isValidEmail",
+        "src/errors.ts#ValidationError.constructor",
+        "src/utils/validators.ts#isStrongPassword"
+      ],
+      "nameTerms": [
+        "create",
+        "user",
+        "valid"
+      ],
+      "bodyTerms": [
+        "input",
+        "const",
+        "body",
+        "record",
+        "string",
+        "unknown",
+        "if",
+        "email",
+        "error",
+        "new",
+        "strong",
+        "password",
+        "weak",
+        "name",
+        "requir",
+        "return"
+      ],
+      "flows": [
+        "users.create"
+      ],
+      "concernTerms": [
+        "valid",
+        "error"
+      ],
+      "ownTerms": [
+        "valid"
+      ],
+      "testFile": false
+    },
+    "src/dto/user.dto.ts#UpdateUserSchema": {
+      "id": "src/dto/user.dto.ts#UpdateUserSchema",
+      "name": "UpdateUserSchema",
+      "kind": "object",
+      "file": "src/dto/user.dto.ts",
+      "start": 19,
+      "end": 27,
+      "signature": "UpdateUserSchema: Schema<UpdateUserInput> =",
+      "layer": "validation",
+      "concerns": [],
+      "calls": [
+        "src/dto/user.dto.ts#UpdateUserSchema.parse"
+      ],
+      "nameTerms": [
+        "update",
+        "user",
+        "valid"
+      ],
+      "bodyTerms": [],
+      "flows": [
+        "users.update"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "update",
+        "user",
+        "valid"
+      ],
+      "testFile": false
+    },
+    "src/dto/user.dto.ts#UpdateUserSchema.parse": {
+      "id": "src/dto/user.dto.ts#UpdateUserSchema.parse",
+      "name": "UpdateUserSchema.parse",
+      "kind": "method",
+      "file": "src/dto/user.dto.ts",
+      "start": 20,
+      "end": 26,
+      "signature": "parse(input)",
+      "layer": "validation",
+      "concerns": [
+        "validation",
+        "errors"
+      ],
+      "calls": [
+        "src/utils/validators.ts#isValidEmail",
+        "src/errors.ts#ValidationError.constructor"
+      ],
+      "nameTerms": [
+        "update",
+        "user",
+        "valid"
+      ],
+      "bodyTerms": [
+        "input",
+        "const",
+        "body",
+        "record",
+        "string",
+        "unknown",
+        "if",
+        "email",
+        "undefin",
+        "error",
+        "new",
+        "return",
+        "name"
+      ],
+      "flows": [
+        "users.update"
+      ],
+      "concernTerms": [
+        "valid",
+        "error"
+      ],
+      "ownTerms": [
+        "valid"
+      ],
+      "testFile": false
+    },
+    "src/errors.ts#ValidationError.constructor": {
+      "id": "src/errors.ts#ValidationError.constructor",
+      "name": "ValidationError.constructor",
+      "kind": "method",
+      "file": "src/errors.ts",
+      "start": 2,
+      "end": 4,
+      "signature": "constructor(public readonly field: string, message: string)",
+      "layer": "other",
+      "concerns": [],
+      "calls": [],
+      "nameTerms": [
+        "valid",
+        "error",
+        "constructor"
+      ],
+      "bodyTerms": [
+        "public",
+        "readon",
+        "field",
+        "string",
+        "message",
+        "super"
+      ],
+      "flows": [],
+      "concernTerms": [],
+      "ownTerms": [
+        "constructor"
+      ],
+      "testFile": false
+    },
+    "src/middleware/auth.ts#requireAdmin": {
+      "id": "src/middleware/auth.ts#requireAdmin",
+      "name": "requireAdmin",
+      "kind": "function",
+      "file": "src/middleware/auth.ts",
+      "start": 14,
+      "end": 20,
+      "signature": "function requireAdmin(req: Request, res: Response, next: NextFunction)",
+      "layer": "middleware",
+      "concerns": [
+        "auth",
+        "errors"
+      ],
+      "calls": [],
+      "nameTerms": [
+        "require",
+        "auth",
+        "middleware"
+      ],
+      "bodyTerms": [
+        "funct",
+        "req",
+        "request",
+        "res",
+        "response",
+        "next",
+        "if",
+        "any",
+        "user",
+        "statu",
+        "json",
+        "error",
+        "return"
+      ],
+      "flows": [],
+      "concernTerms": [
+        "auth",
+        "error"
+      ],
+      "ownTerms": [
+        "require",
+        "auth"
+      ],
+      "testFile": false
+    },
+    "src/middleware/auth.ts#requireAuth": {
+      "id": "src/middleware/auth.ts#requireAuth",
+      "name": "requireAuth",
+      "kind": "function",
+      "file": "src/middleware/auth.ts",
+      "start": 4,
+      "end": 12,
+      "signature": "function requireAuth(req: Request, res: Response, next: NextFunction)",
+      "layer": "middleware",
+      "concerns": [
+        "auth",
+        "errors"
+      ],
+      "calls": [
+        "src/utils/jwt.ts#verifyToken"
+      ],
+      "nameTerms": [
+        "require",
+        "auth",
+        "middleware"
+      ],
+      "bodyTerms": [
+        "funct",
+        "req",
+        "request",
+        "res",
+        "response",
+        "next",
+        "const",
+        "payload",
+        "verify",
+        "header",
+        "if",
+        "statu",
+        "json",
+        "error",
+        "return",
+        "any",
+        "user"
+      ],
+      "flows": [
+        "orders.placeOrder",
+        "orders.listMyOrders",
+        "orders.cancelOrder",
+        "users.getById",
+        "users.update"
+      ],
+      "concernTerms": [
+        "auth",
+        "error"
+      ],
+      "ownTerms": [
+        "require",
+        "auth"
+      ],
+      "testFile": false
+    },
+    "src/middleware/validate.ts#validateBody": {
+      "id": "src/middleware/validate.ts#validateBody",
+      "name": "validateBody",
+      "kind": "function",
+      "file": "src/middleware/validate.ts",
+      "start": 5,
+      "end": 16,
+      "signature": "validateBody = <T>(schema: Schema<T>) => (req: Request, res: Response, next: NextFunction)",
+      "layer": "middleware",
+      "concerns": [
+        "validation",
+        "errors"
+      ],
+      "calls": [],
+      "nameTerms": [
+        "valid",
+        "body",
+        "middleware"
+      ],
+      "bodyTerms": [
+        "req",
+        "request",
+        "res",
+        "response",
+        "next",
+        "funct",
+        "try",
+        "catch",
+        "error",
+        "if",
+        "instanceof",
+        "statu",
+        "json",
+        "field",
+        "message",
+        "return"
+      ],
+      "flows": [
+        "orders.placeOrder",
+        "users.create",
+        "users.update"
+      ],
+      "concernTerms": [
+        "valid",
+        "error"
+      ],
+      "ownTerms": [
+        "valid",
+        "body"
+      ],
+      "testFile": false
+    },
+    "src/repositories/order.repository.ts#OrderRepository.insert": {
+      "id": "src/repositories/order.repository.ts#OrderRepository.insert",
+      "name": "OrderRepository.insert",
+      "kind": "method",
+      "file": "src/repositories/order.repository.ts",
+      "start": 7,
+      "end": 10,
+      "signature": "async insert(userId: string, items: OrderItem[]): Promise<OrderRow>",
+      "layer": "data",
+      "concerns": [
+        "persistence"
+      ],
+      "calls": [
+        "src/db/client.ts#db.query"
+      ],
+      "nameTerms": [
+        "order",
+        "data",
+        "create"
+      ],
+      "bodyTerms": [
+        "user",
+        "string",
+        "item",
+        "promise",
+        "row",
+        "const",
+        "rows",
+        "await",
+        "value",
+        "return"
+      ],
+      "flows": [
+        "orders.placeOrder"
+      ],
+      "concernTerms": [
+        "data"
+      ],
+      "ownTerms": [
+        "create"
+      ],
+      "testFile": false
+    },
+    "src/repositories/order.repository.ts#OrderRepository.listByUser": {
+      "id": "src/repositories/order.repository.ts#OrderRepository.listByUser",
+      "name": "OrderRepository.listByUser",
+      "kind": "method",
+      "file": "src/repositories/order.repository.ts",
+      "start": 12,
+      "end": 14,
+      "signature": "async listByUser(userId: string): Promise<OrderRow[]>",
+      "layer": "data",
+      "concerns": [
+        "persistence"
+      ],
+      "calls": [
+        "src/db/client.ts#db.query"
+      ],
+      "nameTerms": [
+        "order",
+        "data",
+        "get",
+        "user"
+      ],
+      "bodyTerms": [
+        "string",
+        "promise",
+        "row",
+        "return",
+        "select"
+      ],
+      "flows": [
+        "orders.listMyOrders",
+        "orders.cancelOrder"
+      ],
+      "concernTerms": [
+        "data"
+      ],
+      "ownTerms": [
+        "get",
+        "user"
+      ],
+      "testFile": false
+    },
+    "src/repositories/order.repository.ts#OrderRepository.setStatus": {
+      "id": "src/repositories/order.repository.ts#OrderRepository.setStatus",
+      "name": "OrderRepository.setStatus",
+      "kind": "method",
+      "file": "src/repositories/order.repository.ts",
+      "start": 16,
+      "end": 18,
+      "signature": "async setStatus(id: string, status: OrderRow['status']): Promise<void>",
+      "layer": "data",
+      "concerns": [
+        "persistence"
+      ],
+      "calls": [
+        "src/db/client.ts#db.query"
+      ],
+      "nameTerms": [
+        "order",
+        "data",
+        "update",
+        "statu"
+      ],
+      "bodyTerms": [
+        "string",
+        "row",
+        "promise",
+        "void",
+        "await"
+      ],
+      "flows": [
+        "orders.cancelOrder"
+      ],
+      "concernTerms": [
+        "data"
+      ],
+      "ownTerms": [
+        "update",
+        "statu"
+      ],
+      "testFile": false
+    },
+    "src/repositories/user.repository.ts#UserRepository.findByEmail": {
+      "id": "src/repositories/user.repository.ts#UserRepository.findByEmail",
+      "name": "UserRepository.findByEmail",
+      "kind": "method",
+      "file": "src/repositories/user.repository.ts",
+      "start": 11,
+      "end": 14,
+      "signature": "async findByEmail(email: string): Promise<UserRow | undefined>",
+      "layer": "data",
+      "concerns": [
+        "persistence"
+      ],
+      "calls": [
+        "src/db/client.ts#db.query"
+      ],
+      "nameTerms": [
+        "user",
+        "data",
+        "get",
+        "email"
+      ],
+      "bodyTerms": [
+        "string",
+        "promise",
+        "row",
+        "undefin",
+        "const",
+        "rows",
+        "await",
+        "select",
+        "return"
+      ],
+      "flows": [
+        "users.create",
+        "users.update"
+      ],
+      "concernTerms": [
+        "data"
+      ],
+      "ownTerms": [
+        "get",
+        "email"
+      ],
+      "testFile": false
+    },
+    "src/repositories/user.repository.ts#UserRepository.findById": {
+      "id": "src/repositories/user.repository.ts#UserRepository.findById",
+      "name": "UserRepository.findById",
+      "kind": "method",
+      "file": "src/repositories/user.repository.ts",
+      "start": 6,
+      "end": 9,
+      "signature": "async findById(id: string): Promise<UserRow | undefined>",
+      "layer": "data",
+      "concerns": [
+        "persistence"
+      ],
+      "calls": [
+        "src/db/client.ts#db.query"
+      ],
+      "nameTerms": [
+        "user",
+        "data",
+        "get"
+      ],
+      "bodyTerms": [
+        "string",
+        "promise",
+        "row",
+        "undefin",
+        "const",
+        "rows",
+        "await",
+        "select",
+        "return"
+      ],
+      "flows": [
+        "orders.placeOrder",
+        "users.getById",
+        "users.update",
+        "users.verifyEmail"
+      ],
+      "concernTerms": [
+        "data"
+      ],
+      "ownTerms": [
+        "get"
+      ],
+      "testFile": false
+    },
+    "src/repositories/user.repository.ts#UserRepository.insert": {
+      "id": "src/repositories/user.repository.ts#UserRepository.insert",
+      "name": "UserRepository.insert",
+      "kind": "method",
+      "file": "src/repositories/user.repository.ts",
+      "start": 16,
+      "end": 19,
+      "signature": "async insert(user: Omit<UserRow, 'id'>): Promise<UserRow>",
+      "layer": "data",
+      "concerns": [
+        "persistence"
+      ],
+      "calls": [
+        "src/db/client.ts#db.query"
+      ],
+      "nameTerms": [
+        "user",
+        "data",
+        "create"
+      ],
+      "bodyTerms": [
+        "omit",
+        "row",
+        "promise",
+        "const",
+        "rows",
+        "await",
+        "email",
+        "name",
+        "password",
+        "hash",
+        "value",
+        "return"
+      ],
+      "flows": [
+        "users.create"
+      ],
+      "concernTerms": [
+        "data"
+      ],
+      "ownTerms": [
+        "create"
+      ],
+      "testFile": false
+    },
+    "src/repositories/user.repository.ts#UserRepository.update": {
+      "id": "src/repositories/user.repository.ts#UserRepository.update",
+      "name": "UserRepository.update",
+      "kind": "method",
+      "file": "src/repositories/user.repository.ts",
+      "start": 21,
+      "end": 24,
+      "signature": "async update(id: string, patch: Partial<UserRow>): Promise<UserRow>",
+      "layer": "data",
+      "concerns": [
+        "persistence"
+      ],
+      "calls": [
+        "src/db/client.ts#db.query"
+      ],
+      "nameTerms": [
+        "user",
+        "data",
+        "update"
+      ],
+      "bodyTerms": [
+        "string",
+        "partial",
+        "row",
+        "promise",
+        "const",
+        "rows",
+        "await",
+        "return"
+      ],
+      "flows": [
+        "users.update",
+        "users.verifyEmail"
+      ],
+      "concernTerms": [
+        "data"
+      ],
+      "ownTerms": [
+        "update"
+      ],
+      "testFile": false
+    },
+    "src/services/mailer.ts#Mailer.send": {
+      "id": "src/services/mailer.ts#Mailer.send",
+      "name": "Mailer.send",
+      "kind": "method",
+      "file": "src/services/mailer.ts",
+      "start": 10,
+      "end": 12,
+      "signature": "private async send(to: string, subject: string, body: string): Promise<void>",
+      "layer": "service",
+      "concerns": [],
+      "calls": [],
+      "nameTerms": [
+        "email",
+        "notify",
+        "service"
+      ],
+      "bodyTerms": [
+        "string",
+        "subject",
+        "body",
+        "promise",
+        "void",
+        "console",
+        "log"
+      ],
+      "flows": [
+        "orders.placeOrder",
+        "users.create",
+        "users.update"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "notify"
+      ],
+      "testFile": false
+    },
+    "src/services/mailer.ts#Mailer.sendOrderConfirmation": {
+      "id": "src/services/mailer.ts#Mailer.sendOrderConfirmation",
+      "name": "Mailer.sendOrderConfirmation",
+      "kind": "method",
+      "file": "src/services/mailer.ts",
+      "start": 6,
+      "end": 8,
+      "signature": "async sendOrderConfirmation(email: string, orderId: string): Promise<void>",
+      "layer": "service",
+      "concerns": [],
+      "calls": [
+        "src/services/mailer.ts#Mailer.send"
+      ],
+      "nameTerms": [
+        "email",
+        "notify",
+        "order",
+        "confirm",
+        "service"
+      ],
+      "bodyTerms": [
+        "string",
+        "promise",
+        "void",
+        "await",
+        "way"
+      ],
+      "flows": [
+        "orders.placeOrder"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "notify",
+        "order",
+        "confirm"
+      ],
+      "testFile": false
+    },
+    "src/services/mailer.ts#Mailer.sendVerification": {
+      "id": "src/services/mailer.ts#Mailer.sendVerification",
+      "name": "Mailer.sendVerification",
+      "kind": "method",
+      "file": "src/services/mailer.ts",
+      "start": 2,
+      "end": 4,
+      "signature": "async sendVerification(email: string, token: string): Promise<void>",
+      "layer": "service",
+      "concerns": [
+        "auth"
+      ],
+      "calls": [
+        "src/services/mailer.ts#Mailer.send"
+      ],
+      "nameTerms": [
+        "email",
+        "notify",
+        "verify",
+        "service"
+      ],
+      "bodyTerms": [
+        "string",
+        "auth",
+        "promise",
+        "void",
+        "await",
+        "your",
+        "code"
+      ],
+      "flows": [
+        "users.create",
+        "users.update"
+      ],
+      "concernTerms": [
+        "auth"
+      ],
+      "ownTerms": [
+        "notify",
+        "verify"
+      ],
+      "testFile": false
+    },
+    "src/services/order.service.ts#OrderService.cancel": {
+      "id": "src/services/order.service.ts#OrderService.cancel",
+      "name": "OrderService.cancel",
+      "kind": "method",
+      "file": "src/services/order.service.ts",
+      "start": 21,
+      "end": 25,
+      "signature": "async cancel(userId: string, orderId: string): Promise<void>",
+      "layer": "service",
+      "concerns": [
+        "errors"
+      ],
+      "calls": [
+        "src/repositories/order.repository.ts#OrderRepository.listByUser",
+        "src/repositories/order.repository.ts#OrderRepository.setStatus"
+      ],
+      "nameTerms": [
+        "order",
+        "service",
+        "delete"
+      ],
+      "bodyTerms": [
+        "user",
+        "string",
+        "promise",
+        "void",
+        "const",
+        "mine",
+        "await",
+        "get",
+        "if",
+        "error",
+        "new",
+        "found",
+        "update",
+        "statu"
+      ],
+      "flows": [
+        "orders.cancelOrder"
+      ],
+      "concernTerms": [
+        "error"
+      ],
+      "ownTerms": [
+        "delete"
+      ],
+      "testFile": false
+    },
+    "src/services/order.service.ts#OrderService.constructor": {
+      "id": "src/services/order.service.ts#OrderService.constructor",
+      "name": "OrderService.constructor",
+      "kind": "method",
+      "file": "src/services/order.service.ts",
+      "start": 8,
+      "end": 8,
+      "signature": "constructor(private readonly orders: OrderRepository, private readonly users: UserService, private readonly...",
+      "layer": "service",
+      "concerns": [
+        "notification"
+      ],
+      "calls": [],
+      "nameTerms": [
+        "order",
+        "service",
+        "constructor"
+      ],
+      "bodyTerms": [
+        "private",
+        "readon",
+        "data",
+        "user",
+        "email"
+      ],
+      "flows": [],
+      "concernTerms": [
+        "notify"
+      ],
+      "ownTerms": [
+        "constructor"
+      ],
+      "testFile": false
+    },
+    "src/services/order.service.ts#OrderService.listForUser": {
+      "id": "src/services/order.service.ts#OrderService.listForUser",
+      "name": "OrderService.listForUser",
+      "kind": "method",
+      "file": "src/services/order.service.ts",
+      "start": 17,
+      "end": 19,
+      "signature": "async listForUser(userId: string): Promise<OrderRow[]>",
+      "layer": "service",
+      "concerns": [],
+      "calls": [
+        "src/repositories/order.repository.ts#OrderRepository.listByUser"
+      ],
+      "nameTerms": [
+        "order",
+        "service",
+        "get",
+        "user"
+      ],
+      "bodyTerms": [
+        "string",
+        "promise",
+        "row",
+        "return"
+      ],
+      "flows": [
+        "orders.listMyOrders"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "get",
+        "user"
+      ],
+      "testFile": false
+    },
+    "src/services/order.service.ts#OrderService.place": {
+      "id": "src/services/order.service.ts#OrderService.place",
+      "name": "OrderService.place",
+      "kind": "method",
+      "file": "src/services/order.service.ts",
+      "start": 10,
+      "end": 15,
+      "signature": "async place(userId: string, input: CreateOrderInput): Promise<OrderRow>",
+      "layer": "service",
+      "concerns": [
+        "notification"
+      ],
+      "calls": [
+        "src/services/user.service.ts#UserService.getById",
+        "src/repositories/order.repository.ts#OrderRepository.insert",
+        "src/services/mailer.ts#Mailer.sendOrderConfirmation"
+      ],
+      "nameTerms": [
+        "order",
+        "service",
+        "create"
+      ],
+      "bodyTerms": [
+        "user",
+        "string",
+        "input",
+        "promise",
+        "row",
+        "const",
+        "await",
+        "get",
+        "item",
+        "email",
+        "notify",
+        "confirm",
+        "return"
+      ],
+      "flows": [
+        "orders.placeOrder"
+      ],
+      "concernTerms": [
+        "notify"
+      ],
+      "ownTerms": [
+        "create"
+      ],
+      "testFile": false
+    },
+    "src/services/user.service.ts#UserService.constructor": {
+      "id": "src/services/user.service.ts#UserService.constructor",
+      "name": "UserService.constructor",
+      "kind": "method",
+      "file": "src/services/user.service.ts",
+      "start": 9,
+      "end": 9,
+      "signature": "constructor(private readonly repo: UserRepository, private readonly mailer: Mailer) {}",
+      "layer": "service",
+      "concerns": [
+        "notification"
+      ],
+      "calls": [],
+      "nameTerms": [
+        "user",
+        "service",
+        "constructor"
+      ],
+      "bodyTerms": [
+        "private",
+        "readon",
+        "data",
+        "email"
+      ],
+      "flows": [],
+      "concernTerms": [
+        "notify"
+      ],
+      "ownTerms": [
+        "constructor"
+      ],
+      "testFile": false
+    },
+    "src/services/user.service.ts#UserService.getById": {
+      "id": "src/services/user.service.ts#UserService.getById",
+      "name": "UserService.getById",
+      "kind": "method",
+      "file": "src/services/user.service.ts",
+      "start": 20,
+      "end": 24,
+      "signature": "async getById(id: string): Promise<UserRow>",
+      "layer": "service",
+      "concerns": [
+        "persistence",
+        "errors"
+      ],
+      "calls": [
+        "src/repositories/user.repository.ts#UserRepository.findById"
+      ],
+      "nameTerms": [
+        "user",
+        "service",
+        "get"
+      ],
+      "bodyTerms": [
+        "string",
+        "promise",
+        "row",
+        "const",
+        "await",
+        "data",
+        "if",
+        "error",
+        "new",
+        "found",
+        "return"
+      ],
+      "flows": [
+        "orders.placeOrder",
+        "users.getById",
+        "users.update",
+        "users.verifyEmail"
+      ],
+      "concernTerms": [
+        "data",
+        "error"
+      ],
+      "ownTerms": [
+        "get"
+      ],
+      "testFile": false
+    },
+    "src/services/user.service.ts#UserService.register": {
+      "id": "src/services/user.service.ts#UserService.register",
+      "name": "UserService.register",
+      "kind": "method",
+      "file": "src/services/user.service.ts",
+      "start": 11,
+      "end": 18,
+      "signature": "async register(input: CreateUserInput): Promise<UserRow>",
+      "layer": "service",
+      "concerns": [
+        "auth",
+        "persistence",
+        "notification",
+        "crypto",
+        "errors"
+      ],
+      "calls": [
+        "src/utils/validators.ts#normalizeEmail",
+        "src/repositories/user.repository.ts#UserRepository.findByEmail",
+        "src/utils/crypto.ts#randomToken",
+        "src/repositories/user.repository.ts#UserRepository.insert",
+        "src/utils/crypto.ts#hashPassword",
+        "src/services/mailer.ts#Mailer.sendVerification"
+      ],
+      "nameTerms": [
+        "user",
+        "service",
+        "register"
+      ],
+      "bodyTerms": [
+        "input",
+        "create",
+        "promise",
+        "row",
+        "const",
+        "email",
+        "normalize",
+        "if",
+        "await",
+        "data",
+        "get",
+        "error",
+        "new",
+        "conflict",
+        "already",
+        "auth",
+        "random",
+        "name",
+        "password",
+        "hash",
+        "verify",
+        "false",
+        "notify",
+        "return"
+      ],
+      "flows": [
+        "users.create"
+      ],
+      "concernTerms": [
+        "auth",
+        "data",
+        "notify",
+        "hash",
+        "error"
+      ],
+      "ownTerms": [
+        "register"
+      ],
+      "testFile": false
+    },
+    "src/services/user.service.ts#UserService.updateProfile": {
+      "id": "src/services/user.service.ts#UserService.updateProfile",
+      "name": "UserService.updateProfile",
+      "kind": "method",
+      "file": "src/services/user.service.ts",
+      "start": 26,
+      "end": 38,
+      "signature": "async updateProfile(id: string, input: UpdateUserInput): Promise<UserRow>",
+      "layer": "service",
+      "concerns": [
+        "auth",
+        "persistence",
+        "notification",
+        "crypto",
+        "errors"
+      ],
+      "calls": [
+        "src/services/user.service.ts#UserService.getById",
+        "src/utils/validators.ts#normalizeEmail",
+        "src/repositories/user.repository.ts#UserRepository.findByEmail",
+        "src/utils/crypto.ts#randomToken",
+        "src/services/mailer.ts#Mailer.sendVerification",
+        "src/repositories/user.repository.ts#UserRepository.update"
+      ],
+      "nameTerms": [
+        "user",
+        "service",
+        "update"
+      ],
+      "bodyTerms": [
+        "string",
+        "input",
+        "promise",
+        "row",
+        "const",
+        "current",
+        "await",
+        "get",
+        "partial",
+        "name",
+        "if",
+        "email",
+        "normalize",
+        "data",
+        "error",
+        "new",
+        "conflict",
+        "already",
+        "use",
+        "verify",
+        "false",
+        "auth",
+        "random",
+        "notify",
+        "return"
+      ],
+      "flows": [
+        "users.update"
+      ],
+      "concernTerms": [
+        "auth",
+        "data",
+        "notify",
+        "hash",
+        "error"
+      ],
+      "ownTerms": [
+        "update",
+        "user"
+      ],
+      "testFile": false
+    },
+    "src/services/user.service.ts#UserService.verifyEmail": {
+      "id": "src/services/user.service.ts#UserService.verifyEmail",
+      "name": "UserService.verifyEmail",
+      "kind": "method",
+      "file": "src/services/user.service.ts",
+      "start": 40,
+      "end": 44,
+      "signature": "async verifyEmail(id: string, token: string): Promise<void>",
+      "layer": "service",
+      "concerns": [
+        "validation",
+        "auth",
+        "persistence",
+        "errors"
+      ],
+      "calls": [
+        "src/services/user.service.ts#UserService.getById",
+        "src/errors.ts#ValidationError.constructor",
+        "src/repositories/user.repository.ts#UserRepository.update"
+      ],
+      "nameTerms": [
+        "user",
+        "service",
+        "verify",
+        "email"
+      ],
+      "bodyTerms": [
+        "string",
+        "auth",
+        "promise",
+        "void",
+        "const",
+        "await",
+        "get",
+        "if",
+        "error",
+        "new",
+        "valid",
+        "data",
+        "update",
+        "true",
+        "undefin"
+      ],
+      "flows": [
+        "users.verifyEmail"
+      ],
+      "concernTerms": [
+        "valid",
+        "auth",
+        "data",
+        "error"
+      ],
+      "ownTerms": [
+        "verify",
+        "email"
+      ],
+      "testFile": false
+    },
+    "src/utils/crypto.ts#hashPassword": {
+      "id": "src/utils/crypto.ts#hashPassword",
+      "name": "hashPassword",
+      "kind": "function",
+      "file": "src/utils/crypto.ts",
+      "start": 3,
+      "end": 5,
+      "signature": "function hashPassword(password: string): string",
+      "layer": "util",
+      "concerns": [
+        "crypto"
+      ],
+      "calls": [],
+      "nameTerms": [
+        "hash",
+        "password",
+        "util"
+      ],
+      "bodyTerms": [
+        "funct",
+        "string",
+        "return",
+        "create",
+        "sha256",
+        "update",
+        "digest",
+        "hex"
+      ],
+      "flows": [
+        "users.create"
+      ],
+      "concernTerms": [
+        "hash"
+      ],
+      "ownTerms": [
+        "hash",
+        "password"
+      ],
+      "testFile": false
+    },
+    "src/utils/crypto.ts#randomToken": {
+      "id": "src/utils/crypto.ts#randomToken",
+      "name": "randomToken",
+      "kind": "function",
+      "file": "src/utils/crypto.ts",
+      "start": 7,
+      "end": 9,
+      "signature": "function randomToken(): string",
+      "layer": "util",
+      "concerns": [
+        "crypto"
+      ],
+      "calls": [],
+      "nameTerms": [
+        "random",
+        "auth",
+        "util",
+        "hash"
+      ],
+      "bodyTerms": [
+        "funct",
+        "string",
+        "return",
+        "byte",
+        "hex"
+      ],
+      "flows": [
+        "users.create",
+        "users.update"
+      ],
+      "concernTerms": [
+        "hash"
+      ],
+      "ownTerms": [
+        "random",
+        "auth"
+      ],
+      "testFile": false
+    },
+    "src/utils/jwt.ts#verifyToken": {
+      "id": "src/utils/jwt.ts#verifyToken",
+      "name": "verifyToken",
+      "kind": "function",
+      "file": "src/utils/jwt.ts",
+      "start": 3,
+      "end": 7,
+      "signature": "function verifyToken(token: string): TokenPayload | null",
+      "layer": "util",
+      "concerns": [
+        "auth"
+      ],
+      "calls": [],
+      "nameTerms": [
+        "verify",
+        "auth",
+        "util"
+      ],
+      "bodyTerms": [
+        "funct",
+        "string",
+        "payload",
+        "null",
+        "if",
+        "start",
+        "bearer",
+        "return",
+        "const",
+        "user",
+        "slice",
+        "split"
+      ],
+      "flows": [
+        "orders.placeOrder",
+        "orders.listMyOrders",
+        "orders.cancelOrder",
+        "users.getById",
+        "users.update"
+      ],
+      "concernTerms": [
+        "auth"
+      ],
+      "ownTerms": [
+        "verify",
+        "auth"
+      ],
+      "testFile": false
+    },
+    "src/utils/validators.ts#isStrongPassword": {
+      "id": "src/utils/validators.ts#isStrongPassword",
+      "name": "isStrongPassword",
+      "kind": "function",
+      "file": "src/utils/validators.ts",
+      "start": 11,
+      "end": 13,
+      "signature": "function isStrongPassword(password: string): boolean",
+      "layer": "validation",
+      "concerns": [
+        "validation"
+      ],
+      "calls": [],
+      "nameTerms": [
+        "strong",
+        "password",
+        "util",
+        "valid"
+      ],
+      "bodyTerms": [
+        "funct",
+        "string",
+        "boolean",
+        "return",
+        "typeof",
+        "length",
+        "test"
+      ],
+      "flows": [
+        "users.create"
+      ],
+      "concernTerms": [
+        "valid"
+      ],
+      "ownTerms": [
+        "strong",
+        "password"
+      ],
+      "testFile": false
+    },
+    "src/utils/validators.ts#isValidEmail": {
+      "id": "src/utils/validators.ts#isValidEmail",
+      "name": "isValidEmail",
+      "kind": "function",
+      "file": "src/utils/validators.ts",
+      "start": 3,
+      "end": 5,
+      "signature": "function isValidEmail(email: string): boolean",
+      "layer": "validation",
+      "concerns": [
+        "validation"
+      ],
+      "calls": [],
+      "nameTerms": [
+        "valid",
+        "email",
+        "util"
+      ],
+      "bodyTerms": [
+        "funct",
+        "string",
+        "boolean",
+        "return",
+        "typeof",
+        "re",
+        "test"
+      ],
+      "flows": [
+        "users.create",
+        "users.update"
+      ],
+      "concernTerms": [
+        "valid"
+      ],
+      "ownTerms": [
+        "valid",
+        "email"
+      ],
+      "testFile": false
+    },
+    "src/utils/validators.ts#normalizeEmail": {
+      "id": "src/utils/validators.ts#normalizeEmail",
+      "name": "normalizeEmail",
+      "kind": "function",
+      "file": "src/utils/validators.ts",
+      "start": 7,
+      "end": 9,
+      "signature": "function normalizeEmail(email: string): string",
+      "layer": "validation",
+      "concerns": [],
+      "calls": [],
+      "nameTerms": [
+        "normalize",
+        "email",
+        "util",
+        "valid"
+      ],
+      "bodyTerms": [
+        "funct",
+        "string",
+        "return",
+        "trim",
+        "lower",
+        "case"
+      ],
+      "flows": [
+        "users.create",
+        "users.update"
+      ],
+      "concernTerms": [],
+      "ownTerms": [
+        "normalize",
+        "email"
+      ],
+      "testFile": false
+    }
+  },
+  "flows": [
+    {
+      "id": "health.get",
+      "kind": "http",
+      "method": "GET",
+      "path": "/health",
+      "file": "src/app.ts",
+      "line": 10,
+      "steps": [
+        {
+          "id": "src/app.ts#GET /health@L10",
+          "depth": 0,
+          "role": "handler"
+        }
+      ],
+      "terms": {
+        "app": 3.0,
+        "get": 3.0,
+        "health": 3.0,
+        "l10": 3.0
+      }
+    },
+    {
+      "id": "orders.placeOrder",
+      "kind": "http",
+      "method": "POST",
+      "path": "/api/orders",
+      "file": "src/routes/order.routes.ts",
+      "line": 10,
+      "steps": [
+        {
+          "id": "src/middleware/auth.ts#requireAuth",
+          "depth": 0,
+          "role": "middleware"
+        },
+        {
+          "id": "src/utils/jwt.ts#verifyToken",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/middleware/validate.ts#validateBody",
+          "depth": 0,
+          "role": "middleware"
+        },
+        {
+          "id": "src/dto/order.dto.ts#CreateOrderSchema",
+          "depth": 1,
+          "role": "arg"
+        },
+        {
+          "id": "src/dto/order.dto.ts#CreateOrderSchema.parse",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/controllers/order.controller.ts#placeOrder",
+          "depth": 0,
+          "role": "handler"
+        },
+        {
+          "id": "src/services/order.service.ts#OrderService.place",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/services/user.service.ts#UserService.getById",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/user.repository.ts#UserRepository.findById",
+          "depth": 3,
+          "role": "call"
+        },
+        {
+          "id": "src/db/client.ts#db.query",
+          "depth": 4,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/order.repository.ts#OrderRepository.insert",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/services/mailer.ts#Mailer.sendOrderConfirmation",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/services/mailer.ts#Mailer.send",
+          "depth": 3,
+          "role": "call"
+        }
+      ],
+      "terms": {
+        "auth": 1.05,
+        "body": 1.0,
+        "client": 0.6,
+        "confirm": 0.8999999999999999,
+        "controller": 3.0,
+        "create": 3.0,
+        "data": 0.8999999999999999,
+        "email": 0.8999999999999999,
+        "error": 1.0,
+        "get": 0.8999999999999999,
+        "middleware": 1.0,
+        "notify": 1.0,
+        "order": 3.0,
+        "require": 1.0,
+        "service": 1.05,
+        "user": 0.8999999999999999,
+        "util": 1.05,
+        "valid": 1.0,
+        "verify": 1.05
+      }
+    },
+    {
+      "id": "orders.listMyOrders",
+      "kind": "http",
+      "method": "GET",
+      "path": "/api/orders",
+      "file": "src/routes/order.routes.ts",
+      "line": 11,
+      "steps": [
+        {
+          "id": "src/middleware/auth.ts#requireAuth",
+          "depth": 0,
+          "role": "middleware"
+        },
+        {
+          "id": "src/utils/jwt.ts#verifyToken",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/controllers/order.controller.ts#listMyOrders",
+          "depth": 0,
+          "role": "handler"
+        },
+        {
+          "id": "src/services/order.service.ts#OrderService.listForUser",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/order.repository.ts#OrderRepository.listByUser",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/db/client.ts#db.query",
+          "depth": 3,
+          "role": "call"
+        }
+      ],
+      "terms": {
+        "auth": 1.05,
+        "client": 0.75,
+        "controller": 3.0,
+        "data": 0.8999999999999999,
+        "error": 1.0,
+        "get": 3.0,
+        "middleware": 1.0,
+        "order": 3.0,
+        "require": 1.0,
+        "service": 1.05,
+        "user": 1.05,
+        "util": 1.05,
+        "verify": 1.05
+      }
+    },
+    {
+      "id": "orders.cancelOrder",
+      "kind": "http",
+      "method": "DELETE",
+      "path": "/api/orders/:id",
+      "file": "src/routes/order.routes.ts",
+      "line": 12,
+      "steps": [
+        {
+          "id": "src/middleware/auth.ts#requireAuth",
+          "depth": 0,
+          "role": "middleware"
+        },
+        {
+          "id": "src/utils/jwt.ts#verifyToken",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/controllers/order.controller.ts#cancelOrder",
+          "depth": 0,
+          "role": "handler"
+        },
+        {
+          "id": "src/services/order.service.ts#OrderService.cancel",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/order.repository.ts#OrderRepository.listByUser",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/db/client.ts#db.query",
+          "depth": 3,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/order.repository.ts#OrderRepository.setStatus",
+          "depth": 2,
+          "role": "call"
+        }
+      ],
+      "terms": {
+        "auth": 1.05,
+        "client": 0.75,
+        "controller": 3.0,
+        "data": 0.8999999999999999,
+        "delete": 3.0,
+        "error": 1.0,
+        "get": 0.8999999999999999,
+        "middleware": 1.0,
+        "order": 3.0,
+        "require": 1.0,
+        "service": 1.05,
+        "statu": 0.8999999999999999,
+        "update": 0.8999999999999999,
+        "user": 0.8999999999999999,
+        "util": 1.05,
+        "verify": 1.05
+      }
+    },
+    {
+      "id": "users.create",
+      "kind": "http",
+      "method": "POST",
+      "path": "/api/users",
+      "file": "src/routes/user.routes.ts",
+      "line": 9,
+      "steps": [
+        {
+          "id": "src/middleware/validate.ts#validateBody",
+          "depth": 0,
+          "role": "middleware"
+        },
+        {
+          "id": "src/dto/user.dto.ts#CreateUserSchema",
+          "depth": 1,
+          "role": "arg"
+        },
+        {
+          "id": "src/dto/user.dto.ts#CreateUserSchema.parse",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/utils/validators.ts#isValidEmail",
+          "depth": 3,
+          "role": "call"
+        },
+        {
+          "id": "src/utils/validators.ts#isStrongPassword",
+          "depth": 3,
+          "role": "call"
+        },
+        {
+          "id": "src/controllers/user.controller.ts#UserController.create",
+          "depth": 0,
+          "role": "handler"
+        },
+        {
+          "id": "src/services/user.service.ts#UserService.register",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/utils/validators.ts#normalizeEmail",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/user.repository.ts#UserRepository.findByEmail",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/db/client.ts#db.query",
+          "depth": 3,
+          "role": "call"
+        },
+        {
+          "id": "src/utils/crypto.ts#randomToken",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/user.repository.ts#UserRepository.insert",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/utils/crypto.ts#hashPassword",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/services/mailer.ts#Mailer.sendVerification",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/services/mailer.ts#Mailer.send",
+          "depth": 3,
+          "role": "call"
+        }
+      ],
+      "terms": {
+        "auth": 1.0,
+        "body": 1.0,
+        "client": 0.75,
+        "controller": 3.0,
+        "create": 3.0,
+        "data": 1.0,
+        "email": 0.8999999999999999,
+        "error": 1.0,
+        "get": 0.8999999999999999,
+        "hash": 1.0,
+        "middleware": 1.0,
+        "normalize": 0.8999999999999999,
+        "notify": 1.0,
+        "password": 0.8999999999999999,
+        "random": 0.8999999999999999,
+        "register": 1.05,
+        "service": 1.05,
+        "strong": 0.75,
+        "user": 3.0,
+        "util": 0.8999999999999999,
+        "valid": 1.0,
+        "verify": 0.8999999999999999
+      }
+    },
+    {
+      "id": "users.getById",
+      "kind": "http",
+      "method": "GET",
+      "path": "/api/users/:id",
+      "file": "src/routes/user.routes.ts",
+      "line": 10,
+      "steps": [
+        {
+          "id": "src/middleware/auth.ts#requireAuth",
+          "depth": 0,
+          "role": "middleware"
+        },
+        {
+          "id": "src/utils/jwt.ts#verifyToken",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/controllers/user.controller.ts#UserController.getById",
+          "depth": 0,
+          "role": "handler"
+        },
+        {
+          "id": "src/services/user.service.ts#UserService.getById",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/user.repository.ts#UserRepository.findById",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/db/client.ts#db.query",
+          "depth": 3,
+          "role": "call"
+        }
+      ],
+      "terms": {
+        "auth": 1.05,
+        "client": 0.75,
+        "controller": 3.0,
+        "data": 1.0,
+        "error": 1.0,
+        "get": 3.0,
+        "middleware": 1.0,
+        "require": 1.0,
+        "service": 1.05,
+        "user": 3.0,
+        "util": 1.05,
+        "verify": 1.05
+      }
+    },
+    {
+      "id": "users.update",
+      "kind": "http",
+      "method": "PATCH",
+      "path": "/api/users/:id",
+      "file": "src/routes/user.routes.ts",
+      "line": 11,
+      "steps": [
+        {
+          "id": "src/middleware/auth.ts#requireAuth",
+          "depth": 0,
+          "role": "middleware"
+        },
+        {
+          "id": "src/utils/jwt.ts#verifyToken",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/middleware/validate.ts#validateBody",
+          "depth": 0,
+          "role": "middleware"
+        },
+        {
+          "id": "src/dto/user.dto.ts#UpdateUserSchema",
+          "depth": 1,
+          "role": "arg"
+        },
+        {
+          "id": "src/dto/user.dto.ts#UpdateUserSchema.parse",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/utils/validators.ts#isValidEmail",
+          "depth": 3,
+          "role": "call"
+        },
+        {
+          "id": "src/controllers/user.controller.ts#UserController.update",
+          "depth": 0,
+          "role": "handler"
+        },
+        {
+          "id": "src/services/user.service.ts#UserService.updateProfile",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/services/user.service.ts#UserService.getById",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/user.repository.ts#UserRepository.findById",
+          "depth": 3,
+          "role": "call"
+        },
+        {
+          "id": "src/db/client.ts#db.query",
+          "depth": 4,
+          "role": "call"
+        },
+        {
+          "id": "src/utils/validators.ts#normalizeEmail",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/user.repository.ts#UserRepository.findByEmail",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/utils/crypto.ts#randomToken",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/services/mailer.ts#Mailer.sendVerification",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/services/mailer.ts#Mailer.send",
+          "depth": 3,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/user.repository.ts#UserRepository.update",
+          "depth": 2,
+          "role": "call"
+        }
+      ],
+      "terms": {
+        "auth": 1.05,
+        "body": 1.0,
+        "client": 0.6,
+        "controller": 3.0,
+        "data": 1.0,
+        "email": 0.8999999999999999,
+        "error": 1.0,
+        "get": 0.8999999999999999,
+        "hash": 1.0,
+        "middleware": 1.0,
+        "normalize": 0.8999999999999999,
+        "notify": 1.0,
+        "random": 0.8999999999999999,
+        "require": 1.0,
+        "service": 1.05,
+        "update": 3.0,
+        "user": 3.0,
+        "util": 1.05,
+        "valid": 1.0,
+        "verify": 1.05
+      }
+    },
+    {
+      "id": "users.verifyEmail",
+      "kind": "http",
+      "method": "POST",
+      "path": "/api/users/:id/verify-email",
+      "file": "src/routes/user.routes.ts",
+      "line": 12,
+      "steps": [
+        {
+          "id": "src/controllers/user.controller.ts#UserController.verifyEmail",
+          "depth": 0,
+          "role": "handler"
+        },
+        {
+          "id": "src/services/user.service.ts#UserService.verifyEmail",
+          "depth": 1,
+          "role": "call"
+        },
+        {
+          "id": "src/services/user.service.ts#UserService.getById",
+          "depth": 2,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/user.repository.ts#UserRepository.findById",
+          "depth": 3,
+          "role": "call"
+        },
+        {
+          "id": "src/db/client.ts#db.query",
+          "depth": 4,
+          "role": "call"
+        },
+        {
+          "id": "src/repositories/user.repository.ts#UserRepository.update",
+          "depth": 2,
+          "role": "call"
+        }
+      ],
+      "terms": {
+        "auth": 1.0,
+        "client": 0.6,
+        "controller": 3.0,
+        "create": 2.0,
+        "data": 1.0,
+        "email": 3.0,
+        "error": 1.0,
+        "get": 0.8999999999999999,
+        "service": 1.05,
+        "update": 0.8999999999999999,
+        "user": 3.0,
+        "valid": 1.0,
+        "verify": 3.0
+      }
+    }
+  ],
+  "files": {
+    "src/app.ts": {
+      "len": 45,
+      "tf": {
+        "app": 7,
+        "const": 1,
+        "default": 1,
+        "export": 1,
+        "expres": 4,
+        "get": 1,
+        "health": 1,
+        "import": 3,
+        "json": 2,
+        "ok": 1,
+        "order": 4,
+        "req": 1,
+        "res": 2,
+        "route": 4,
+        "router": 4,
+        "true": 1,
+        "use": 3,
+        "user": 4
+      }
+    },
+    "src/controllers/order.controller.ts": {
+      "len": 109,
+      "tf": {
+        "any": 3,
+        "async": 3,
+        "await": 3,
+        "body": 1,
+        "const": 2,
+        "controller": 3,
+        "create": 2,
+        "data": 4,
+        "delete": 2,
+        "email": 3,
+        "end": 1,
+        "export": 3,
+        "expres": 1,
+        "funct": 3,
+        "get": 2,
+        "import": 5,
+        "json": 2,
+        "new": 3,
+        "order": 16,
+        "param": 1,
+        "req": 8,
+        "request": 4,
+        "res": 6,
+        "response": 4,
+        "service": 11,
+        "statu": 2,
+        "type": 1,
+        "user": 10
+      }
+    },
+    "src/controllers/user.controller.ts": {
+      "len": 120,
+      "tf": {
+        "async": 4,
+        "auth": 1,
+        "await": 4,
+        "body": 3,
+        "clas": 1,
+        "const": 3,
+        "constructor": 1,
+        "controller": 5,
+        "create": 1,
+        "data": 4,
+        "email": 5,
+        "end": 1,
+        "export": 3,
+        "expres": 1,
+        "get": 2,
+        "import": 4,
+        "json": 3,
+        "new": 4,
+        "param": 3,
+        "private": 1,
+        "readon": 1,
+        "register": 1,
+        "req": 10,
+        "request": 5,
+        "res": 8,
+        "response": 5,
+        "service": 8,
+        "statu": 2,
+        "type": 1,
+        "update": 2,
+        "user": 21,
+        "verify": 2
+      }
+    },
+    "src/db/client.ts": {
+      "len": 35,
+      "tf": {
+        "async": 1,
+        "client": 1,
+        "const": 3,
+        "data": 5,
+        "export": 1,
+        "match": 1,
+        "order": 1,
+        "param": 2,
+        "promise": 1,
+        "record": 2,
+        "return": 1,
+        "row": 3,
+        "string": 3,
+        "table": 4,
+        "type": 1,
+        "unknown": 2,
+        "update": 1,
+        "user": 1,
+        "void": 1
+      }
+    },
+    "src/dto/order.dto.ts": {
+      "len": 79,
+      "tf": {
+        "array": 2,
+        "body": 5,
+        "const": 3,
+        "create": 3,
+        "error": 6,
+        "export": 3,
+        "if": 2,
+        "import": 2,
+        "input": 4,
+        "interface": 2,
+        "item": 14,
+        "length": 1,
+        "must": 1,
+        "new": 2,
+        "no": 1,
+        "number": 1,
+        "order": 7,
+        "positive": 1,
+        "qty": 3,
+        "quantity": 1,
+        "return": 1,
+        "sku": 1,
+        "string": 1,
+        "type": 1,
+        "user": 1,
+        "valid": 10
+      }
+    },
+    "src/dto/user.dto.ts": {
+      "len": 150,
+      "tf": {
+        "body": 12,
+        "const": 4,
+        "create": 3,
+        "email": 16,
+        "error": 10,
+        "export": 5,
+        "if": 4,
+        "import": 2,
+        "input": 9,
+        "interface": 3,
+        "name": 9,
+        "new": 4,
+        "password": 8,
+        "record": 2,
+        "requir": 1,
+        "return": 2,
+        "string": 15,
+        "strong": 2,
+        "undefin": 3,
+        "unknown": 3,
+        "update": 3,
+        "user": 7,
+        "util": 1,
+        "valid": 21,
+        "weak": 1
+      }
+    },
+    "src/errors.ts": {
+      "len": 28,
+      "tf": {
+        "clas": 3,
+        "conflict": 1,
+        "constructor": 1,
+        "error": 7,
+        "export": 3,
+        "extend": 3,
+        "field": 1,
+        "found": 1,
+        "message": 2,
+        "public": 1,
+        "readon": 1,
+        "string": 2,
+        "super": 1,
+        "valid": 1
+      }
+    },
+    "src/middleware/auth.ts": {
+      "len": 71,
+      "tf": {
+        "any": 2,
+        "auth": 13,
+        "const": 1,
+        "error": 2,
+        "export": 2,
+        "expres": 1,
+        "funct": 5,
+        "header": 1,
+        "if": 2,
+        "import": 2,
+        "json": 2,
+        "middleware": 1,
+        "next": 7,
+        "payload": 3,
+        "req": 5,
+        "request": 3,
+        "require": 2,
+        "res": 4,
+        "response": 3,
+        "return": 2,
+        "statu": 2,
+        "type": 1,
+        "user": 2,
+        "util": 1,
+        "verify": 2
+      }
+    },
+    "src/middleware/validate.ts": {
+      "len": 60,
+      "tf": {
+        "body": 3,
+        "catch": 1,
+        "const": 1,
+        "error": 9,
+        "export": 1,
+        "expres": 1,
+        "field": 2,
+        "funct": 2,
+        "if": 1,
+        "import": 3,
+        "instanceof": 1,
+        "json": 1,
+        "message": 1,
+        "middleware": 1,
+        "next": 5,
+        "req": 3,
+        "request": 2,
+        "res": 2,
+        "response": 2,
+        "return": 1,
+        "statu": 1,
+        "try": 1,
+        "type": 2,
+        "user": 1,
+        "valid": 12
+      }
+    },
+    "src/repositories/order.repository.ts": {
+      "len": 93,
+      "tf": {
+        "async": 3,
+        "await": 2,
+        "clas": 1,
+        "client": 1,
+        "const": 1,
+        "create": 3,
+        "data": 11,
+        "delete": 1,
+        "export": 2,
+        "get": 1,
+        "import": 2,
+        "interface": 1,
+        "item": 7,
+        "order": 15,
+        "promise": 3,
+        "return": 3,
+        "row": 6,
+        "rows": 2,
+        "select": 1,
+        "statu": 6,
+        "string": 5,
+        "type": 1,
+        "update": 3,
+        "user": 8,
+        "valid": 2,
+        "value": 1,
+        "void": 1
+      }
+    },
+    "src/repositories/user.repository.ts": {
+      "len": 127,
+      "tf": {
+        "async": 4,
+        "auth": 1,
+        "await": 4,
+        "boolean": 1,
+        "clas": 1,
+        "client": 1,
+        "const": 4,
+        "create": 2,
+        "data": 14,
+        "email": 8,
+        "export": 2,
+        "get": 2,
+        "hash": 3,
+        "import": 1,
+        "interface": 1,
+        "name": 3,
+        "omit": 1,
+        "partial": 1,
+        "password": 3,
+        "promise": 4,
+        "return": 6,
+        "row": 11,
+        "rows": 8,
+        "select": 2,
+        "string": 8,
+        "undefin": 2,
+        "update": 5,
+        "user": 21,
+        "value": 1,
+        "verify": 2
+      }
+    },
+    "src/routes/order.routes.ts": {
+      "len": 63,
+      "tf": {
+        "auth": 3,
+        "body": 2,
+        "const": 1,
+        "controller": 2,
+        "create": 5,
+        "delete": 3,
+        "export": 1,
+        "expres": 1,
+        "get": 3,
+        "import": 5,
+        "middleware": 2,
+        "order": 16,
+        "require": 2,
+        "route": 2,
+        "router": 7,
+        "use": 1,
+        "valid": 7
+      }
+    },
+    "src/routes/user.routes.ts": {
+      "len": 78,
+      "tf": {
+        "auth": 4,
+        "body": 3,
+        "const": 1,
+        "controller": 7,
+        "create": 5,
+        "email": 2,
+        "export": 1,
+        "expres": 1,
+        "get": 2,
+        "import": 5,
+        "middleware": 2,
+        "require": 3,
+        "route": 2,
+        "router": 7,
+        "update": 4,
+        "user": 17,
+        "valid": 10,
+        "verify": 2
+      }
+    },
+    "src/services/mailer.ts": {
+      "len": 56,
+      "tf": {
+        "async": 3,
+        "auth": 2,
+        "await": 2,
+        "body": 2,
+        "clas": 1,
+        "code": 1,
+        "confirm": 2,
+        "console": 1,
+        "email": 8,
+        "export": 1,
+        "log": 1,
+        "notify": 5,
+        "order": 5,
+        "private": 1,
+        "promise": 3,
+        "service": 1,
+        "string": 7,
+        "subject": 2,
+        "verify": 2,
+        "void": 3,
+        "way": 1,
+        "your": 2
+      }
+    },
+    "src/services/order.service.ts": {
+      "len": 128,
+      "tf": {
+        "async": 3,
+        "await": 5,
+        "clas": 1,
+        "confirm": 1,
+        "const": 3,
+        "constructor": 1,
+        "create": 4,
+        "data": 4,
+        "delete": 2,
+        "email": 6,
+        "error": 4,
+        "export": 1,
+        "found": 3,
+        "get": 4,
+        "if": 1,
+        "import": 5,
+        "input": 4,
+        "item": 1,
+        "mine": 2,
+        "new": 1,
+        "notify": 1,
+        "order": 24,
+        "private": 3,
+        "promise": 3,
+        "readon": 3,
+        "return": 2,
+        "row": 3,
+        "service": 6,
+        "statu": 1,
+        "string": 4,
+        "type": 1,
+        "update": 1,
+        "user": 17,
+        "valid": 2,
+        "void": 1
+      }
+    },
+    "src/services/user.service.ts": {
+      "len": 252,
+      "tf": {
+        "already": 2,
+        "async": 4,
+        "auth": 15,
+        "await": 9,
+        "clas": 1,
+        "conflict": 3,
+        "const": 8,
+        "constructor": 1,
+        "create": 3,
+        "current": 3,
+        "data": 11,
+        "email": 32,
+        "error": 12,
+        "export": 1,
+        "false": 2,
+        "found": 3,
+        "get": 6,
+        "hash": 4,
+        "if": 5,
+        "import": 6,
+        "input": 13,
+        "name": 5,
+        "new": 4,
+        "normalize": 4,
+        "notify": 2,
+        "partial": 1,
+        "password": 4,
+        "private": 2,
+        "promise": 4,
+        "random": 3,
+        "readon": 2,
+        "register": 2,
+        "return": 3,
+        "row": 5,
+        "service": 3,
+        "string": 4,
+        "true": 1,
+        "type": 1,
+        "undefin": 1,
+        "update": 11,
+        "use": 1,
+        "user": 24,
+        "util": 2,
+        "valid": 6,
+        "verify": 12,
+        "void": 1
+      }
+    },
+    "src/utils/crypto.ts": {
+      "len": 33,
+      "tf": {
+        "auth": 1,
+        "byte": 2,
+        "create": 2,
+        "digest": 1,
+        "export": 2,
+        "funct": 2,
+        "hash": 5,
+        "hex": 2,
+        "import": 1,
+        "password": 3,
+        "random": 3,
+        "return": 2,
+        "sha256": 1,
+        "string": 4,
+        "update": 1,
+        "util": 1
+      }
+    },
+    "src/utils/jwt.ts": {
+      "len": 41,
+      "tf": {
+        "auth": 14,
+        "bearer": 1,
+        "const": 1,
+        "export": 2,
+        "funct": 1,
+        "if": 1,
+        "interface": 1,
+        "null": 3,
+        "payload": 2,
+        "return": 2,
+        "slice": 1,
+        "split": 1,
+        "start": 1,
+        "string": 2,
+        "user": 6,
+        "util": 1,
+        "verify": 1
+      }
+    },
+    "src/utils/validators.ts": {
+      "len": 47,
+      "tf": {
+        "boolean": 2,
+        "case": 1,
+        "const": 1,
+        "email": 9,
+        "export": 3,
+        "funct": 3,
+        "length": 1,
+        "lower": 1,
+        "normalize": 1,
+        "password": 5,
+        "re": 2,
+        "return": 3,
+        "string": 6,
+        "strong": 1,
+        "test": 2,
+        "trim": 1,
+        "typeof": 2,
+        "util": 1,
+        "valid": 2
+      }
+    }
+  },
+  "stats": {
+    "nameDf": {
+      "app": 1,
+      "auth": 9,
+      "body": 1,
+      "client": 2,
+      "confirm": 1,
+      "constructor": 4,
+      "controller": 8,
+      "create": 9,
+      "data": 13,
+      "delete": 2,
+      "email": 8,
+      "error": 12,
+      "get": 8,
+      "hash": 4,
+      "health": 1,
+      "l10": 1,
+      "middleware": 3,
+      "normalize": 1,
+      "notify": 8,
+      "order": 13,
+      "password": 2,
+      "random": 1,
+      "register": 1,
+      "require": 2,
+      "service": 12,
+      "statu": 1,
+      "strong": 1,
+      "update": 6,
+      "user": 20,
+      "util": 6,
+      "valid": 12,
+      "verify": 4
+    },
+    "fileDf": {
+      "already": 1,
+      "any": 2,
+      "app": 1,
+      "array": 1,
+      "async": 8,
+      "auth": 9,
+      "await": 7,
+      "bearer": 1,
+      "body": 8,
+      "boolean": 2,
+      "byte": 1,
+      "case": 1,
+      "catch": 1,
+      "clas": 7,
+      "client": 3,
+      "code": 1,
+      "confirm": 2,
+      "conflict": 2,
+      "console": 1,
+      "const": 16,
+      "constructor": 4,
+      "controller": 4,
+      "create": 11,
+      "current": 1,
+      "data": 7,
+      "default": 1,
+      "delete": 4,
+      "digest": 1,
+      "email": 9,
+      "end": 2,
+      "error": 7,
+      "export": 19,
+      "expres": 7,
+      "extend": 1,
+      "false": 1,
+      "field": 2,
+      "found": 3,
+      "funct": 6,
+      "get": 9,
+      "hash": 3,
+      "header": 1,
+      "health": 1,
+      "hex": 1,
+      "if": 7,
+      "import": 14,
+      "input": 4,
+      "instanceof": 1,
+      "interface": 5,
+      "item": 3,
+      "json": 5,
+      "length": 2,
+      "log": 1,
+      "lower": 1,
+      "match": 1,
+      "message": 2,
+      "middleware": 4,
+      "mine": 1,
+      "must": 1,
+      "name": 3,
+      "new": 6,
+      "next": 2,
+      "no": 1,
+      "normalize": 2,
+      "notify": 3,
+      "null": 1,
+      "number": 1,
+      "ok": 1,
+      "omit": 1,
+      "order": 8,
+      "param": 3,
+      "partial": 2,
+      "password": 5,
+      "payload": 2,
+      "positive": 1,
+      "private": 4,
+      "promise": 6,
+      "public": 1,
+      "qty": 1,
+      "quantity": 1,
+      "random": 2,
+      "re": 1,
+      "readon": 4,
+      "record": 2,
+      "register": 2,
+      "req": 5,
+      "request": 4,
+      "requir": 1,
+      "require": 3,
+      "res": 5,
+      "response": 4,
+      "return": 12,
+      "route": 3,
+      "router": 3,
+      "row": 5,
+      "rows": 2,
+      "select": 2,
+      "service": 5,
+      "sha256": 1,
+      "sku": 1,
+      "slice": 1,
+      "split": 1,
+      "start": 1,
+      "statu": 6,
+      "string": 12,
+      "strong": 2,
+      "subject": 1,
+      "super": 1,
+      "table": 1,
+      "test": 1,
+      "trim": 1,
+      "true": 2,
+      "try": 1,
+      "type": 9,
+      "typeof": 1,
+      "undefin": 3,
+      "unknown": 2,
+      "update": 9,
+      "use": 3,
+      "user": 14,
+      "util": 6,
+      "valid": 10,
+      "value": 2,
+      "verify": 7,
+      "void": 5,
+      "way": 1,
+      "weak": 1,
+      "your": 1
+    },
+    "fileAvgLen": 85.0
+  }
+}

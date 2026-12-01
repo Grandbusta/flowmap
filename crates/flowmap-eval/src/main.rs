@@ -102,13 +102,15 @@ fn evaluate(c: &EvalCase, root: &Path) -> Result<CaseResult> {
     for (ranker, _) in RANKERS {
         let r = run_query(&index, &c.query, QueryOptions { ranker, ..Default::default() });
         let output_tokens = approx_tokens(&format_query(&index, &r));
-        // The order an agent would follow: edit points, then the flows shown, then further ranked symbols.
+        // The order an agent would follow: edit points, then further ranked symbols. Flow
+        // steps come last: they are context (generic middleware such as `useCollection`
+        // sits on many flows), not places an agent opens first.
         let order_ids = uniq(
             r.hotspots
                 .iter()
                 .map(|h| h.node.id.as_str())
-                .chain(r.flows.iter().flat_map(|f| f.flow.steps.iter().map(|s| s.id.as_str())))
-                .chain(r.ranked.iter().map(|s| s.node.id.as_str())),
+                .chain(r.ranked.iter().map(|s| s.node.id.as_str()))
+                .chain(r.flows.iter().flat_map(|f| f.flow.steps.iter().map(|s| s.id.as_str()))),
         );
         let node_order: Vec<&CodeNode> = order_ids.iter().filter_map(|id| index.nodes.get(*id)).filter(keep).collect();
         let files = uniq(node_order.iter().map(|n| n.file.clone()));

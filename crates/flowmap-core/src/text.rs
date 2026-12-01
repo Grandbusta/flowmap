@@ -6,15 +6,18 @@ use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
+/// English filler and request words. Language keywords (`export`, `default`,
+/// `type`, `input`, `new`, ...) are deliberately *not* here: they are also parts
+/// of identifiers (`ExportService`, `defaultValue`, `UpdateUserInput`) and real
+/// words in requests ("Directus exports", "default value"). Where they are just
+/// syntax they occur everywhere, and IDF/BM25 already weigh them near zero.
 const STOP: &[&str] = &[
     "the", "a", "an", "is", "has", "fix", "bug", "issue", "in", "on", "of", "for", "to", "and", "or", "with", "when",
     "are", "be", "it", "its", "this", "that", "should", "make", "please", "not", "does", "doesnt", "dont", "broken",
     "wrong", "work", "working", "from", "by", "at", "as", "we", "i", "our", "my", "me", "api", "src", "index", "ts",
-    "tsx", "js", "req", "res", "next", "async", "await", "return", "const", "let", "var", "new", "if", "else", "true",
-    "false", "null", "undefined", "void", "string", "number", "boolean", "promise", "unknown", "any", "id", "how",
-    "where", "what", "why", "can", "do", "so", "into", "type", "interface", "export", "import", "default", "function",
-    "class", "body", "input", "output", "other", "others", "some", "again", "all", "every", "only", "also", "still",
-    "after", "before", "sometimes", "always", "never", "cannot", "cant", "getting", "gets", "happens", "instead",
+    "tsx", "js", "id", "how", "where", "what", "why", "can", "do", "so", "into", "other", "others", "some", "again",
+    "all", "every", "only", "also", "still", "after", "before", "sometimes", "always", "never", "cannot", "cant",
+    "getting", "gets", "happens", "instead",
 ];
 
 const GROUPS: &[&[&str]] = &[

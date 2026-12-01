@@ -172,19 +172,20 @@ git -C eval/repos/directus sparse-checkout set api
 
 Each commit becomes a case: its cleaned subject is the query; the parent-side lines it changed in non-test source files are the ground truth. For each case `flowmap-eval` exports the parent's source with `git archive` (your checkout is never touched), indexes it, runs every ranker, and compares against a BM25 whole-file baseline (≈ smart grep). `--ref` pins the history so case sets are reproducible. Commits touching more than 5 source files, dependency bumps, releases and refactors are skipped. 60 cases take ~25–45 s.
 
-Directus `api/`, history pinned at `be1c30679`:
+Directus `api/`, history pinned at `be1c30679`. Three windows of 60 qualifying commits: **dev** (newest; ranking tuned here), **held-out** (checked, not tuned on) and **test** (only scored once, at the end):
 
 | set | ranker | hit@1 | hit@5 | hit@10 | MRR | tokens to first hit* |
 |---|---|---|---|---|---|---|
-| dev (newest 60; weights tuned here) | **flowmap · hybrid** | 43% | **77%** | 78% | 0.58 | **1,342** |
-| | BM25 whole files | 45% | 67% | 83% | 0.56 | 2,140 |
-| **held-out (next 60, untouched)** | **flowmap · hybrid** | 38% | **68%** | 70% | **0.52** | **1,527** |
-| | BM25 whole files | 37% | 63% | 68% | 0.49 | 2,490 |
-| | flowmap · names only | 37% | 62% | 67% | 0.49 | 1,530 |
+| dev | **flowmap · hybrid** | 43% | **80%** | 83% | **0.59** | **1,361** |
+| | BM25 whole files | 45% | 67% | 83% | 0.56 | 2,009 |
+| held-out | **flowmap · hybrid** | 37% | **72%** | **78%** | **0.53** | **1,734** |
+| | BM25 whole files | 38% | 63% | 68% | 0.51 | 3,293 |
+| test | **flowmap · hybrid** | **37%** | **70%** | **75%** | **0.50** | **1,782** |
+| | BM25 whole files | 30% | 58% | 70% | 0.45 | 3,414 |
 
-\* median over cases every system reached within 10 reads; flowmap = its own output plus each pointed-at span read in order, BM25 = whole files read in order.
+\* median over cases both systems reached within 10 reads; flowmap = its own output plus each pointed-at span read in order, BM25 = whole files read in order. Files are ranked in the order an agent would open them: edit points first, then further ranked symbols; flow steps (often generic middleware) last.
 
-On unseen commits, hybrid ranking finds the changed file about as often as BM25 (a few points is 2–3 commits, not significant at n=60) but gets there with **~35–40% fewer tokens**, because it points at function-sized spans; in over half of commits a top-5 edit point overlaps the exact lines that changed.
+On unseen commits flowmap puts a changed file in its top 5 **7–12 points more often** than BM25 and reaches it with **~half the tokens**, because it points at function-sized spans. What moved hit@5 from 68/67% (v0.2) to 72/70% on the unseen sets: no longer stop-listing language keywords, which also live inside identifiers (`ExportService`, `defaultValue`) and requests ("Directus exports"); and the open-order above. A migration-file penalty and rank fusion with BM25 helped on dev only and were dropped. Most remaining misses can't be matched lexically (dependency bumps, brand-new names, behaviour described in words the code doesn't use).
 
 ### With a real agent
 

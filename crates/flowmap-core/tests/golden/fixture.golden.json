@@ -7,22 +7,22 @@
         "hybrid": {
           "flows": [
             [
+              "users.verifyEmail",
+              1.577873
+            ],
+            [
               "users.create",
-              1.589686
+              1.569755
             ],
             [
               "users.update",
-              1.589686
-            ],
-            [
-              "users.verifyEmail",
-              1.578857
+              1.569755
             ]
           ],
           "hotspots": [
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.899047
+              0.913048
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
@@ -34,17 +34,17 @@
             ],
             [
               "src/utils/validators.ts#isValidEmail",
-              0.813472
+              0.816255
             ],
             [
               "src/utils/validators.ts#normalizeEmail",
-              0.663472
+              0.666255
             ]
           ],
           "ranked": [
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.899047
+              0.913048
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
@@ -56,51 +56,55 @@
             ],
             [
               "src/utils/validators.ts#isValidEmail",
-              0.813472
+              0.816255
             ],
             [
               "src/utils/validators.ts#normalizeEmail",
-              0.663472
+              0.666255
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.580861
+              0.593165
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.580861
+              0.593165
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.580861
+              0.593165
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.554521
+              0.561229
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.543803
+              0.545222
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.459018
+              0.469625
             ],
             [
               "src/services/order.service.ts#OrderService.constructor",
-              0.448406
+              0.460375
             ],
             [
               "src/services/order.service.ts#OrderService.place",
-              0.448406
+              0.460375
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.431948
+              0.438655
             ],
             [
               "src/utils/validators.ts#isStrongPassword",
-              0.422593
+              0.424992
+            ],
+            [
+              "src/services/order.service.ts#OrderService.listForUser",
+              0.422877
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema",
@@ -111,96 +115,92 @@
               0.420312
             ],
             [
-              "src/services/order.service.ts#OrderService.listForUser",
-              0.412559
-            ],
-            [
               "src/services/order.service.ts#OrderService.cancel",
-              0.349709
+              0.360028
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.330645
+              0.336427
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.330645
+              0.336427
             ],
             [
               "src/controllers/user.controller.ts#UserController.constructor",
-              0.321405
+              0.322628
             ],
             [
               "src/controllers/user.controller.ts#UserController.create",
-              0.321405
+              0.322628
             ],
             [
               "src/controllers/user.controller.ts#UserController.getById",
-              0.321405
+              0.322628
             ],
             [
               "src/controllers/user.controller.ts#UserController.update",
-              0.321405
+              0.322628
             ],
             [
               "src/middleware/validate.ts#validateBody",
-              0.319181
+              0.320008
             ],
             [
               "src/services/mailer.ts#Mailer.send",
-              0.313648
+              0.315499
             ],
             [
               "src/services/mailer.ts#Mailer.sendOrderConfirmation",
-              0.313648
+              0.315499
             ],
             [
               "src/services/mailer.ts#Mailer.sendVerification",
-              0.313648
+              0.315499
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema.parse",
-              0.307903
+              0.310404
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.listByUser",
-              0.261856
+              0.26848
             ],
             [
               "src/controllers/order.controller.ts#cancelOrder",
-              0.236728
+              0.236733
             ],
             [
               "src/controllers/order.controller.ts#listMyOrders",
-              0.236728
+              0.236733
             ],
             [
               "src/controllers/order.controller.ts#placeOrder",
-              0.236728
+              0.236733
             ],
             [
               "src/errors.ts#ValidationError.constructor",
-              0.217722
+              0.220603
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.insert",
-              0.199006
+              0.20563
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema",
-              0.15852
+              0.160021
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.setStatus",
-              0.149567
+              0.155131
             ],
             [
               "src/utils/jwt.ts#verifyToken",
-              0.098625
+              0.099997
             ],
             [
               "src/middleware/auth.ts#requireAdmin",
-              0.081284
+              0.079092
             ]
           ],
           "terms": [
@@ -208,22 +208,22 @@
             "email",
             "valid"
           ],
-          "text": "q: user email valid\n\nEDIT POINTS (start here)\n★ src/services/user.service.ts:40-44  async verifyEmail(id: string, token: string): Promise<void> [validation,auth,persistence,errors]  in users.verifyEmail\n★ src/dto/user.dto.ts:10-16  CreateUserSchema.parse  parse(input) [validation,errors]  in users.create\n★ src/dto/user.dto.ts:20-26  UpdateUserSchema.parse  parse(input) [validation,errors]  in users.update\n★ src/utils/validators.ts:3-5  function isValidEmail(email: string): boolean [validation]  in users.create, users.update\n★ src/utils/validators.ts:7-9  function normalizeEmail(email: string): string  in users.create, users.update\n\nFLOWS (entry → data; first in full, rest focused on ★)\nusers.create  POST /api/users  (src/routes/user.routes.ts:9)\n  mw  mw:validateBody                 src/middleware/validate.ts:5-16\n  val   arg:CreateUserSchema          src/dto/user.dto.ts:9-17\n★ val     CreateUserSchema.parse      src/dto/user.dto.ts:10-16\n★ val       isValidEmail              src/utils/validators.ts:3-5\n  val       isStrongPassword          src/utils/validators.ts:11-13\n  ctl H:UserController.create         src/controllers/user.controller.ts:9-12\n  svc   UserService.register          src/services/user.service.ts:11-18\n★ val     normalizeEmail              src/utils/validators.ts:7-9\n  dat     UserRepository.findByEmail  src/repositories/user.repository.ts:11-14\n  dat       db.query                  src/db/client.ts:5-9\n  utl     randomToken                 src/utils/crypto.ts:7-9\n  dat     UserRepository.insert       src/repositories/user.repository.ts:16-19\n  utl     hashPassword                src/utils/crypto.ts:3-5\n  svc     Mailer.sendVerification     src/services/mailer.ts:2-4\n  svc       Mailer.send               src/services/mailer.ts:10-12\n\nusers.update  PATCH /api/users/:id  (src/routes/user.routes.ts:11)\n  mw  mw:requireAuth               src/middleware/auth.ts:4-12\n  mw  mw:validateBody              src/middleware/validate.ts:5-16\n  val   arg:UpdateUserSchema       src/dto/user.dto.ts:19-27\n★ val     UpdateUserSchema.parse   src/dto/user.dto.ts:20-26\n★ val       isValidEmail           src/utils/validators.ts:3-5\n  ctl H:UserController.update      src/controllers/user.controller.ts:18-20\n  svc   UserService.updateProfile  src/services/user.service.ts:26-38\n★ val     normalizeEmail           src/utils/validators.ts:7-9\n  … 9 more steps (flowmap show users.update)\n\nusers.verifyEmail  POST /api/users/:id/verify-email  (src/routes/user.routes.ts:12)\n  ctl H:UserController.verifyEmail src/controllers/user.controller.ts:22-25\n★ svc   UserService.verifyEmail   src/services/user.service.ts:40-44\n  … 4 more steps (flowmap show users.verifyEmail)",
-          "tokens": 674
+          "text": "q: user email valid\n\nEDIT POINTS (start here)\n★ src/services/user.service.ts:40-44  async verifyEmail(id: string, token: string): Promise<void> [validation,auth,persistence,errors]  in users.verifyEmail\n★ src/dto/user.dto.ts:10-16  CreateUserSchema.parse  parse(input) [validation,errors]  in users.create\n★ src/dto/user.dto.ts:20-26  UpdateUserSchema.parse  parse(input) [validation,errors]  in users.update\n★ src/utils/validators.ts:3-5  function isValidEmail(email: string): boolean [validation]  in users.create, users.update\n★ src/utils/validators.ts:7-9  function normalizeEmail(email: string): string  in users.create, users.update\n\nFLOWS (entry → data; first in full, rest focused on ★)\nusers.verifyEmail  POST /api/users/:id/verify-email  (src/routes/user.routes.ts:12)\n  ctl H:UserController.verifyEmail   src/controllers/user.controller.ts:22-25\n★ svc   UserService.verifyEmail      src/services/user.service.ts:40-44\n  svc     UserService.getById        src/services/user.service.ts:20-24\n  dat       UserRepository.findById  src/repositories/user.repository.ts:6-9\n  dat         db.query               src/db/client.ts:5-9\n  dat     UserRepository.update      src/repositories/user.repository.ts:21-24\n\nusers.create  POST /api/users  (src/routes/user.routes.ts:9)\n  mw  mw:validateBody             src/middleware/validate.ts:5-16\n  val   arg:CreateUserSchema      src/dto/user.dto.ts:9-17\n★ val     CreateUserSchema.parse  src/dto/user.dto.ts:10-16\n★ val       isValidEmail          src/utils/validators.ts:3-5\n  ctl H:UserController.create     src/controllers/user.controller.ts:9-12\n  svc   UserService.register      src/services/user.service.ts:11-18\n★ val     normalizeEmail          src/utils/validators.ts:7-9\n  … 8 more steps (flowmap show users.create)\n\nusers.update  PATCH /api/users/:id  (src/routes/user.routes.ts:11)\n  mw  mw:requireAuth               src/middleware/auth.ts:4-12\n  mw  mw:validateBody              src/middleware/validate.ts:5-16\n  val   arg:UpdateUserSchema       src/dto/user.dto.ts:19-27\n★ val     UpdateUserSchema.parse   src/dto/user.dto.ts:20-26\n★ val       isValidEmail           src/utils/validators.ts:3-5\n  ctl H:UserController.update      src/controllers/user.controller.ts:18-20\n  svc   UserService.updateProfile  src/services/user.service.ts:26-38\n★ val     normalizeEmail           src/utils/validators.ts:7-9\n  … 9 more steps (flowmap show users.update)",
+          "tokens": 603
         },
         "hybrid-file": {
           "flows": [
             [
+              "users.verifyEmail",
+              1.583138
+            ],
+            [
               "users.create",
-              1.576092
+              1.578227
             ],
             [
               "users.update",
-              1.576092
-            ],
-            [
-              "users.verifyEmail",
-              1.559733
+              1.578227
             ]
           ],
           "hotspots": [
@@ -237,15 +237,15 @@
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.899539
+              0.917359
             ],
             [
               "src/utils/validators.ts#isValidEmail",
-              0.76374
+              0.767291
             ],
             [
-              "src/utils/validators.ts#normalizeEmail",
-              0.66374
+              "src/services/user.service.ts#UserService.constructor",
+              0.668093
             ]
           ],
           "ranked": [
@@ -259,59 +259,59 @@
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.899539
+              0.917359
             ],
             [
               "src/utils/validators.ts#isValidEmail",
-              0.76374
-            ],
-            [
-              "src/utils/validators.ts#normalizeEmail",
-              0.66374
+              0.767291
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.652395
+              0.668093
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.652395
+              0.668093
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.652395
+              0.668093
+            ],
+            [
+              "src/utils/validators.ts#normalizeEmail",
+              0.667291
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.544118
+              0.552676
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.536146
+              0.549723
             ],
             [
               "src/services/order.service.ts#OrderService.constructor",
-              0.531261
+              0.546532
             ],
             [
               "src/services/order.service.ts#OrderService.place",
-              0.531261
+              0.546532
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.530444
+              0.532254
             ],
             [
               "src/services/order.service.ts#OrderService.listForUser",
-              0.476679
+              0.489886
             ],
             [
               "src/utils/validators.ts#isStrongPassword",
-              0.473909
+              0.47698
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.462402
+              0.47096
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema",
@@ -323,91 +323,91 @@
             ],
             [
               "src/services/order.service.ts#OrderService.cancel",
-              0.434779
+              0.447986
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.371828
+              0.37923
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.371828
+              0.37923
             ],
             [
               "src/controllers/user.controller.ts#UserController.constructor",
-              0.360002
+              0.361567
             ],
             [
               "src/controllers/user.controller.ts#UserController.create",
-              0.360002
+              0.361567
             ],
             [
               "src/controllers/user.controller.ts#UserController.getById",
-              0.360002
+              0.361567
             ],
             [
               "src/controllers/user.controller.ts#UserController.update",
-              0.360002
+              0.361567
             ],
             [
               "src/middleware/validate.ts#validateBody",
-              0.341542
+              0.342601
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema.parse",
-              0.327106
+              0.330308
             ],
             [
               "src/services/mailer.ts#Mailer.send",
-              0.32128
+              0.323648
             ],
             [
               "src/services/mailer.ts#Mailer.sendOrderConfirmation",
-              0.32128
+              0.323648
             ],
             [
               "src/services/mailer.ts#Mailer.sendVerification",
-              0.32128
-            ],
-            [
-              "src/controllers/order.controller.ts#cancelOrder",
-              0.290162
-            ],
-            [
-              "src/controllers/order.controller.ts#listMyOrders",
-              0.290162
-            ],
-            [
-              "src/controllers/order.controller.ts#placeOrder",
-              0.290162
+              0.323648
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.listByUser",
-              0.283778
+              0.292257
+            ],
+            [
+              "src/controllers/order.controller.ts#cancelOrder",
+              0.290168
+            ],
+            [
+              "src/controllers/order.controller.ts#listMyOrders",
+              0.290168
+            ],
+            [
+              "src/controllers/order.controller.ts#placeOrder",
+              0.290168
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.insert",
-              0.241879
+              0.250357
             ],
             [
               "src/errors.ts#ValidationError.constructor",
-              0.211675
+              0.215363
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.setStatus",
-              0.192301
+              0.199455
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema",
-              0.178783
+              0.180704
             ],
             [
               "src/utils/jwt.ts#verifyToken",
-              0.113391
+              0.115146
             ],
             [
               "src/middleware/auth.ts#requireAdmin",
-              0.091195
+              0.088389
             ]
           ],
           "terms": [
@@ -415,8 +415,8 @@
             "email",
             "valid"
           ],
-          "text": "q: user email valid\n\nEDIT POINTS (start here)\n★ src/dto/user.dto.ts:10-16  CreateUserSchema.parse  parse(input) [validation,errors]  in users.create\n★ src/dto/user.dto.ts:20-26  UpdateUserSchema.parse  parse(input) [validation,errors]  in users.update\n★ src/services/user.service.ts:40-44  async verifyEmail(id: string, token: string): Promise<void> [validation,auth,persistence,errors]  in users.verifyEmail\n★ src/utils/validators.ts:3-5  function isValidEmail(email: string): boolean [validation]  in users.create, users.update\n★ src/utils/validators.ts:7-9  function normalizeEmail(email: string): string  in users.create, users.update\n\nFLOWS (entry → data; first in full, rest focused on ★)\nusers.create  POST /api/users  (src/routes/user.routes.ts:9)\n  mw  mw:validateBody                 src/middleware/validate.ts:5-16\n  val   arg:CreateUserSchema          src/dto/user.dto.ts:9-17\n★ val     CreateUserSchema.parse      src/dto/user.dto.ts:10-16\n★ val       isValidEmail              src/utils/validators.ts:3-5\n  val       isStrongPassword          src/utils/validators.ts:11-13\n  ctl H:UserController.create         src/controllers/user.controller.ts:9-12\n  svc   UserService.register          src/services/user.service.ts:11-18\n★ val     normalizeEmail              src/utils/validators.ts:7-9\n  dat     UserRepository.findByEmail  src/repositories/user.repository.ts:11-14\n  dat       db.query                  src/db/client.ts:5-9\n  utl     randomToken                 src/utils/crypto.ts:7-9\n  dat     UserRepository.insert       src/repositories/user.repository.ts:16-19\n  utl     hashPassword                src/utils/crypto.ts:3-5\n  svc     Mailer.sendVerification     src/services/mailer.ts:2-4\n  svc       Mailer.send               src/services/mailer.ts:10-12\n\nusers.update  PATCH /api/users/:id  (src/routes/user.routes.ts:11)\n  mw  mw:requireAuth               src/middleware/auth.ts:4-12\n  mw  mw:validateBody              src/middleware/validate.ts:5-16\n  val   arg:UpdateUserSchema       src/dto/user.dto.ts:19-27\n★ val     UpdateUserSchema.parse   src/dto/user.dto.ts:20-26\n★ val       isValidEmail           src/utils/validators.ts:3-5\n  ctl H:UserController.update      src/controllers/user.controller.ts:18-20\n  svc   UserService.updateProfile  src/services/user.service.ts:26-38\n★ val     normalizeEmail           src/utils/validators.ts:7-9\n  … 9 more steps (flowmap show users.update)\n\nusers.verifyEmail  POST /api/users/:id/verify-email  (src/routes/user.routes.ts:12)\n  ctl H:UserController.verifyEmail src/controllers/user.controller.ts:22-25\n★ svc   UserService.verifyEmail   src/services/user.service.ts:40-44\n  … 4 more steps (flowmap show users.verifyEmail)",
-          "tokens": 674
+          "text": "q: user email valid\n\nEDIT POINTS (start here)\n★ src/dto/user.dto.ts:10-16  CreateUserSchema.parse  parse(input) [validation,errors]  in users.create\n★ src/dto/user.dto.ts:20-26  UpdateUserSchema.parse  parse(input) [validation,errors]  in users.update\n★ src/services/user.service.ts:40-44  async verifyEmail(id: string, token: string): Promise<void> [validation,auth,persistence,errors]  in users.verifyEmail\n★ src/utils/validators.ts:3-5  function isValidEmail(email: string): boolean [validation]  in users.create, users.update\n★ src/services/user.service.ts:9  UserService.constructor  constructor(private readonly repo: UserRepository, private readonly mailer: Mailer) {} [notification]\n\nFLOWS (entry → data; first in full, rest focused on ★)\nusers.verifyEmail  POST /api/users/:id/verify-email  (src/routes/user.routes.ts:12)\n  ctl H:UserController.verifyEmail   src/controllers/user.controller.ts:22-25\n★ svc   UserService.verifyEmail      src/services/user.service.ts:40-44\n  svc     UserService.getById        src/services/user.service.ts:20-24\n  dat       UserRepository.findById  src/repositories/user.repository.ts:6-9\n  dat         db.query               src/db/client.ts:5-9\n  dat     UserRepository.update      src/repositories/user.repository.ts:21-24\n\nusers.create  POST /api/users  (src/routes/user.routes.ts:9)\n  mw  mw:validateBody             src/middleware/validate.ts:5-16\n  val   arg:CreateUserSchema      src/dto/user.dto.ts:9-17\n★ val     CreateUserSchema.parse  src/dto/user.dto.ts:10-16\n★ val       isValidEmail          src/utils/validators.ts:3-5\n  ctl H:UserController.create     src/controllers/user.controller.ts:9-12\n  … 10 more steps (flowmap show users.create)\n\nusers.update  PATCH /api/users/:id  (src/routes/user.routes.ts:11)\n  mw  mw:requireAuth              src/middleware/auth.ts:4-12\n  mw  mw:validateBody             src/middleware/validate.ts:5-16\n  val   arg:UpdateUserSchema      src/dto/user.dto.ts:19-27\n★ val     UpdateUserSchema.parse  src/dto/user.dto.ts:20-26\n★ val       isValidEmail          src/utils/validators.ts:3-5\n  ctl H:UserController.update     src/controllers/user.controller.ts:18-20\n  … 11 more steps (flowmap show users.update)",
+          "tokens": 549
         },
         "names": {
           "flows": [
@@ -634,199 +634,199 @@
           "flows": [
             [
               "orders.cancelOrder",
-              1.649669
+              1.657052
             ],
             [
               "orders.listMyOrders",
-              0.97926
+              0.99591
             ],
             [
               "orders.placeOrder",
-              0.929351
+              0.93566
             ]
           ],
           "hotspots": [
             [
               "src/controllers/order.controller.ts#cancelOrder",
-              1.0
+              0.998268
             ],
             [
               "src/services/order.service.ts#OrderService.cancel",
-              0.835543
+              0.84935
             ],
             [
               "src/services/order.service.ts#OrderService.listForUser",
-              0.612096
+              0.624229
             ],
             [
               "src/controllers/order.controller.ts#listMyOrders",
-              0.581565
+              0.580043
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.listByUser",
-              0.563134
+              0.576385
             ]
           ],
           "ranked": [
             [
               "src/controllers/order.controller.ts#cancelOrder",
-              1.0
+              0.998268
             ],
             [
               "src/services/order.service.ts#OrderService.cancel",
-              0.835543
+              0.84935
             ],
             [
               "src/services/order.service.ts#OrderService.listForUser",
-              0.612096
+              0.624229
             ],
             [
               "src/controllers/order.controller.ts#listMyOrders",
-              0.581565
+              0.580043
             ],
             [
               "src/controllers/order.controller.ts#placeOrder",
-              0.581565
+              0.580043
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.listByUser",
-              0.563134
+              0.576385
             ],
             [
               "src/services/order.service.ts#OrderService.constructor",
-              0.563123
+              0.575256
             ],
             [
               "src/services/order.service.ts#OrderService.place",
-              0.563123
+              0.575256
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.insert",
-              0.514161
+              0.527412
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.setStatus",
-              0.424086
+              0.435509
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema.parse",
-              0.254926
+              0.256462
             ],
             [
               "src/services/mailer.ts#Mailer.sendOrderConfirmation",
-              0.221511
+              0.221865
             ],
             [
               "src/app.ts#GET /health@L10",
-              0.173529
+              0.17833
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema",
-              0.13723
+              0.138151
             ],
             [
               "src/services/mailer.ts#Mailer.send",
-              0.131027
+              0.131324
             ],
             [
               "src/services/mailer.ts#Mailer.sendVerification",
-              0.131027
+              0.131324
             ],
             [
               "src/db/client.ts#db.query",
-              0.129216
+              0.127468
             ],
             [
               "src/controllers/user.controller.ts#UserController.constructor",
-              0.116115
+              0.116669
             ],
             [
               "src/controllers/user.controller.ts#UserController.create",
-              0.116115
+              0.116669
             ],
             [
               "src/controllers/user.controller.ts#UserController.getById",
-              0.116115
+              0.116669
             ],
             [
               "src/controllers/user.controller.ts#UserController.update",
-              0.116115
+              0.116669
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.116115
+              0.116669
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.115416
+              0.116458
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.115416
+              0.116458
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.115416
+              0.116458
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.115416
+              0.116458
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.112625
+              0.113866
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.112625
+              0.113866
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.112625
+              0.113866
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.112625
+              0.113866
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.112625
+              0.113866
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
-              0.107828
+              0.106776
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema.parse",
-              0.107828
+              0.106776
             ],
             [
               "src/db/client.ts#db",
-              0.07753
+              0.076481
             ],
             [
               "src/utils/jwt.ts#verifyToken",
-              0.073936
+              0.07476
             ],
             [
               "src/middleware/auth.ts#requireAdmin",
-              0.060345
+              0.058443
             ],
             [
               "src/middleware/auth.ts#requireAuth",
-              0.060345
+              0.058443
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema",
-              0.052159
+              0.051529
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema",
-              0.052159
+              0.051529
             ],
             [
               "src/middleware/validate.ts#validateBody",
-              0.030874
+              0.030057
             ]
           ],
           "terms": [
@@ -841,199 +841,199 @@
           "flows": [
             [
               "orders.cancelOrder",
-              1.676612
+              1.686083
             ],
             [
               "orders.listMyOrders",
-              1.100002
+              1.121517
             ],
             [
               "orders.placeOrder",
-              1.074315
+              1.082683
             ]
           ],
           "hotspots": [
             [
               "src/controllers/order.controller.ts#cancelOrder",
-              1.0
+              0.997796
             ],
             [
               "src/services/order.service.ts#OrderService.cancel",
-              0.877643
+              0.895215
             ],
             [
               "src/services/order.service.ts#OrderService.listForUser",
-              0.691273
+              0.706754
             ],
             [
               "src/controllers/order.controller.ts#listMyOrders",
-              0.682155
+              0.680213
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.listByUser",
-              0.628805
+              0.645712
             ]
           ],
           "ranked": [
             [
               "src/controllers/order.controller.ts#cancelOrder",
-              1.0
+              0.997796
             ],
             [
               "src/services/order.service.ts#OrderService.cancel",
-              0.877643
+              0.895215
             ],
             [
               "src/services/order.service.ts#OrderService.listForUser",
-              0.691273
+              0.706754
             ],
             [
               "src/controllers/order.controller.ts#listMyOrders",
-              0.682155
+              0.680213
             ],
             [
               "src/controllers/order.controller.ts#placeOrder",
-              0.682155
+              0.680213
             ],
             [
               "src/services/order.service.ts#OrderService.constructor",
-              0.658624
+              0.674105
             ],
             [
               "src/services/order.service.ts#OrderService.place",
-              0.658624
+              0.674105
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.listByUser",
-              0.628805
+              0.645712
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.insert",
-              0.596156
+              0.613063
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.setStatus",
-              0.50264
+              0.517262
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema.parse",
-              0.286117
+              0.288081
             ],
             [
               "src/services/mailer.ts#Mailer.sendOrderConfirmation",
-              0.243345
+              0.243798
             ],
             [
               "src/app.ts#GET /health@L10",
-              0.223109
+              0.229282
             ],
             [
               "src/services/mailer.ts#Mailer.send",
-              0.168464
+              0.168846
             ],
             [
               "src/services/mailer.ts#Mailer.sendVerification",
-              0.168464
+              0.168846
             ],
             [
               "src/db/client.ts#db.query",
-              0.166135
+              0.163888
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema",
-              0.161186
+              0.162365
             ],
             [
               "src/controllers/user.controller.ts#UserController.constructor",
-              0.116588
+              0.117297
             ],
             [
               "src/controllers/user.controller.ts#UserController.create",
-              0.116588
+              0.117297
             ],
             [
               "src/controllers/user.controller.ts#UserController.getById",
-              0.116588
+              0.117297
             ],
             [
               "src/controllers/user.controller.ts#UserController.update",
-              0.116588
+              0.117297
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.116588
+              0.117297
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.115693
+              0.117027
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.115693
+              0.117027
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.115693
+              0.117027
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.115693
+              0.117027
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.112121
+              0.113709
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.112121
+              0.113709
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.112121
+              0.113709
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.112121
+              0.113709
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.112121
+              0.113709
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
-              0.10598
+              0.104634
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema.parse",
-              0.10598
+              0.104634
             ],
             [
               "src/db/client.ts#db",
-              0.099681
+              0.098333
             ],
             [
               "src/utils/jwt.ts#verifyToken",
-              0.086628
+              0.087683
             ],
             [
               "src/middleware/auth.ts#requireAdmin",
-              0.069232
+              0.066797
             ],
             [
               "src/middleware/auth.ts#requireAuth",
-              0.069232
+              0.066797
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema",
-              0.05523
+              0.054422
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema",
-              0.05523
+              0.054422
             ],
             [
               "src/middleware/validate.ts#validateBody",
-              0.039695
+              0.038645
             ]
           ],
           "terms": [
@@ -1224,15 +1224,15 @@
           "flows": [
             [
               "users.update",
-              1.668155
+              1.672358
             ],
             [
               "users.create",
-              1.421509
+              1.42533
             ],
             [
               "users.verifyEmail",
-              1.39272
+              1.409902
             ]
           ],
           "hotspots": [
@@ -1242,11 +1242,11 @@
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.849624
+              0.864142
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.774638
+              0.790607
             ],
             [
               "src/services/mailer.ts#Mailer.send",
@@ -1254,7 +1254,7 @@
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.545513
+              0.542571
             ]
           ],
           "ranked": [
@@ -1264,11 +1264,11 @@
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.849624
+              0.864142
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.774638
+              0.790607
             ],
             [
               "src/services/mailer.ts#Mailer.send",
@@ -1280,143 +1280,143 @@
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.581796
+              0.596313
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.545513
+              0.542571
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.443698
+              0.455312
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.331026
+              0.341188
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.318132
+              0.324064
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.309532
-            ],
-            [
-              "src/dto/user.dto.ts#UpdateUserSchema.parse",
-              0.301832
-            ],
-            [
-              "src/controllers/user.controller.ts#UserController.update",
-              0.300781
+              0.315464
             ],
             [
               "src/services/order.service.ts#OrderService.place",
-              0.298448
+              0.307405
+            ],
+            [
+              "src/controllers/user.controller.ts#UserController.update",
+              0.298165
+            ],
+            [
+              "src/dto/user.dto.ts#UpdateUserSchema.parse",
+              0.29803
             ],
             [
               "src/services/order.service.ts#OrderService.constructor",
-              0.272551
+              0.280514
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.255047
+              0.260979
             ],
             [
               "src/services/order.service.ts#OrderService.cancel",
-              0.227481
+              0.235443
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.207275
+              0.212465
             ],
             [
               "src/controllers/user.controller.ts#UserController.constructor",
-              0.192092
+              0.189803
             ],
             [
               "src/controllers/user.controller.ts#UserController.create",
-              0.192092
+              0.189803
             ],
             [
               "src/controllers/user.controller.ts#UserController.getById",
-              0.192092
+              0.189803
             ],
             [
               "src/services/order.service.ts#OrderService.listForUser",
-              0.181273
+              0.18824
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
-              0.180421
+              0.177041
             ],
             [
               "src/utils/jwt.ts#verifyToken",
-              0.17218
+              0.173247
             ],
             [
               "src/utils/validators.ts#isValidEmail",
-              0.168632
+              0.169417
             ],
             [
               "src/utils/validators.ts#normalizeEmail",
-              0.168632
+              0.169417
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.setStatus",
-              0.152607
+              0.155007
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema",
-              0.126604
+              0.124577
             ],
             [
               "src/middleware/auth.ts#requireAuth",
-              0.11811
-            ],
-            [
-              "src/dto/user.dto.ts#CreateUserSchema",
-              0.085186
-            ],
-            [
-              "src/db/client.ts#db.query",
-              0.084258
+              0.114264
             ],
             [
               "src/utils/validators.ts#isStrongPassword",
-              0.083986
+              0.084674
             ],
             [
               "src/utils/crypto.ts#hashPassword",
-              0.083653
+              0.084181
+            ],
+            [
+              "src/dto/user.dto.ts#CreateUserSchema",
+              0.083412
+            ],
+            [
+              "src/db/client.ts#db.query",
+              0.083371
             ],
             [
               "src/middleware/auth.ts#requireAdmin",
-              0.082958
-            ],
-            [
-              "src/controllers/order.controller.ts#cancelOrder",
-              0.062663
-            ],
-            [
-              "src/controllers/order.controller.ts#listMyOrders",
-              0.062663
-            ],
-            [
-              "src/controllers/order.controller.ts#placeOrder",
-              0.062663
+              0.079592
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.insert",
-              0.06244
+              0.06454
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.listByUser",
-              0.06244
+              0.06454
+            ],
+            [
+              "src/controllers/order.controller.ts#cancelOrder",
+              0.062085
+            ],
+            [
+              "src/controllers/order.controller.ts#listMyOrders",
+              0.062085
+            ],
+            [
+              "src/controllers/order.controller.ts#placeOrder",
+              0.062085
             ],
             [
               "src/utils/crypto.ts#randomToken",
-              0.055424
+              0.055885
             ]
           ],
           "terms": [
@@ -1432,15 +1432,15 @@
           "flows": [
             [
               "users.update",
-              1.706113
+              1.711533
             ],
             [
               "users.create",
-              1.468575
+              1.473511
             ],
             [
               "users.verifyEmail",
-              1.429466
+              1.451691
             ]
           ],
           "hotspots": [
@@ -1450,11 +1450,11 @@
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.854093
+              0.872603
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.831688
+              0.852012
             ],
             [
               "src/services/mailer.ts#Mailer.send",
@@ -1462,7 +1462,7 @@
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.514605
+              0.510845
             ]
           ],
           "ranked": [
@@ -1472,11 +1472,15 @@
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.854093
+              0.872603
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.831688
+              0.852012
+            ],
+            [
+              "src/services/user.service.ts#UserService.register",
+              0.694051
             ],
             [
               "src/services/mailer.ts#Mailer.send",
@@ -1487,144 +1491,140 @@
               0.691235
             ],
             [
-              "src/services/user.service.ts#UserService.register",
-              0.675541
-            ],
-            [
               "src/services/user.service.ts#UserService.constructor",
-              0.528304
+              0.543185
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.514605
+              0.510845
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.425604
+              0.43867
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.357674
+              0.365274
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.351941
+              0.359541
             ],
             [
               "src/services/order.service.ts#OrderService.place",
-              0.341394
+              0.352839
             ],
             [
               "src/controllers/user.controller.ts#UserController.update",
-              0.335442
+              0.332091
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.315617
-            ],
-            [
-              "src/dto/user.dto.ts#UpdateUserSchema.parse",
-              0.312774
+              0.323217
             ],
             [
               "src/services/order.service.ts#OrderService.constructor",
-              0.309024
+              0.319225
+            ],
+            [
+              "src/dto/user.dto.ts#UpdateUserSchema.parse",
+              0.307916
             ],
             [
               "src/services/order.service.ts#OrderService.cancel",
-              0.278976
+              0.289178
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.266496
+              0.273169
             ],
             [
               "src/controllers/user.controller.ts#UserController.constructor",
-              0.246976
+              0.244033
             ],
             [
               "src/controllers/user.controller.ts#UserController.create",
-              0.246976
+              0.244033
             ],
             [
               "src/controllers/user.controller.ts#UserController.getById",
-              0.246976
+              0.244033
             ],
             [
               "src/services/order.service.ts#OrderService.listForUser",
-              0.233065
+              0.242023
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
-              0.220002
+              0.215672
             ],
             [
               "src/utils/validators.ts#isValidEmail",
-              0.171412
+              0.172418
             ],
             [
               "src/utils/validators.ts#normalizeEmail",
-              0.171412
+              0.172418
             ],
             [
               "src/utils/jwt.ts#verifyToken",
-              0.163322
+              0.164689
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.setStatus",
-              0.145595
+              0.148669
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema",
-              0.144236
+              0.141638
             ],
             [
               "src/middleware/auth.ts#requireAuth",
-              0.137008
-            ],
-            [
-              "src/dto/user.dto.ts#CreateUserSchema",
-              0.109525
+              0.13208
             ],
             [
               "src/utils/validators.ts#isStrongPassword",
-              0.107983
+              0.108866
+            ],
+            [
+              "src/dto/user.dto.ts#CreateUserSchema",
+              0.107244
             ],
             [
               "src/middleware/auth.ts#requireAdmin",
-              0.10666
-            ],
-            [
-              "src/db/client.ts#db.query",
-              0.095473
+              0.102333
             ],
             [
               "src/utils/crypto.ts#hashPassword",
-              0.094698
+              0.095373
             ],
             [
-              "src/controllers/order.controller.ts#cancelOrder",
-              0.080566
-            ],
-            [
-              "src/controllers/order.controller.ts#listMyOrders",
-              0.080566
-            ],
-            [
-              "src/controllers/order.controller.ts#placeOrder",
-              0.080566
+              "src/db/client.ts#db.query",
+              0.094336
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.insert",
-              0.08028
+              0.08298
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.listByUser",
-              0.08028
+              0.08298
+            ],
+            [
+              "src/controllers/order.controller.ts#cancelOrder",
+              0.079824
+            ],
+            [
+              "src/controllers/order.controller.ts#listMyOrders",
+              0.079824
+            ],
+            [
+              "src/controllers/order.controller.ts#placeOrder",
+              0.079824
             ],
             [
               "src/utils/crypto.ts#randomToken",
-              0.071259
+              0.071853
             ]
           ],
           "terms": [
@@ -1789,131 +1789,131 @@
           "flows": [
             [
               "users.update",
-              1.771959
+              1.77192
             ],
             [
               "orders.placeOrder",
-              1.599599
+              1.597515
             ],
             [
               "users.getById",
-              1.599599
+              1.597515
             ]
           ],
           "hotspots": [
             [
               "src/utils/jwt.ts#verifyToken",
-              0.642874
+              0.633162
             ],
             [
               "src/middleware/auth.ts#requireAdmin",
-              0.639988
+              0.628338
             ],
             [
               "src/middleware/auth.ts#requireAuth",
-              0.639988
+              0.628338
             ],
             [
               "src/utils/crypto.ts#randomToken",
-              0.573652
+              0.56687
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.392695
+              0.385923
             ]
           ],
           "ranked": [
             [
               "src/utils/jwt.ts#verifyToken",
-              0.642874
+              0.633162
             ],
             [
               "src/middleware/auth.ts#requireAdmin",
-              0.639988
+              0.628338
             ],
             [
               "src/middleware/auth.ts#requireAuth",
-              0.639988
+              0.628338
             ],
             [
               "src/utils/crypto.ts#randomToken",
-              0.573652
+              0.56687
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.392695
+              0.385923
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.392695
+              0.385923
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.392695
+              0.385923
             ],
             [
               "src/services/mailer.ts#Mailer.sendVerification",
-              0.36856
+              0.358267
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.307357
+              0.299989
             ],
             [
               "src/app.ts#GET /health@L10",
-              0.30528
+              0.293967
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.13043
+              0.125162
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.13043
+              0.125162
             ],
             [
               "src/services/mailer.ts#Mailer.send",
-              0.111657
+              0.103652
             ],
             [
               "src/services/mailer.ts#Mailer.sendOrderConfirmation",
-              0.111657
+              0.103652
             ],
             [
               "src/utils/crypto.ts#hashPassword",
-              0.096174
+              0.090899
             ],
             [
               "src/controllers/user.controller.ts#UserController.constructor",
-              0.064056
+              0.058325
             ],
             [
               "src/controllers/user.controller.ts#UserController.create",
-              0.064056
+              0.058325
             ],
             [
               "src/controllers/user.controller.ts#UserController.getById",
-              0.064056
+              0.058325
             ],
             [
               "src/controllers/user.controller.ts#UserController.update",
-              0.064056
+              0.058325
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.058189
+              0.05669
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.058189
+              0.05669
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.058189
+              0.05669
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.058189
+              0.05669
             ]
           ],
           "terms": [
@@ -1927,131 +1927,131 @@
           "flows": [
             [
               "users.update",
-              1.757847
+              1.757461
             ],
             [
               "orders.placeOrder",
-              1.625033
+              1.622447
             ],
             [
               "users.getById",
-              1.625033
+              1.622447
             ]
           ],
           "hotspots": [
             [
               "src/utils/jwt.ts#verifyToken",
-              0.54645
+              0.53404
             ],
             [
               "src/middleware/auth.ts#requireAdmin",
-              0.542763
+              0.527876
             ],
             [
               "src/middleware/auth.ts#requireAuth",
-              0.542763
+              0.527876
             ],
             [
               "src/utils/crypto.ts#randomToken",
-              0.458
+              0.449334
             ],
             [
               "src/app.ts#GET /health@L10",
-              0.392503
+              0.377958
             ]
           ],
           "ranked": [
             [
               "src/utils/jwt.ts#verifyToken",
-              0.54645
+              0.53404
             ],
             [
               "src/middleware/auth.ts#requireAdmin",
-              0.542763
+              0.527876
             ],
             [
               "src/middleware/auth.ts#requireAuth",
-              0.542763
+              0.527876
             ],
             [
               "src/utils/crypto.ts#randomToken",
-              0.458
+              0.449334
             ],
             [
               "src/app.ts#GET /health@L10",
-              0.392503
+              0.377958
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.364277
+              0.355623
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.364277
+              0.355623
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.364277
+              0.355623
             ],
             [
               "src/services/mailer.ts#Mailer.sendVerification",
-              0.333437
+              0.320285
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.255234
+              0.245819
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.167695
+              0.160923
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.167695
+              0.160923
             ],
             [
               "src/services/mailer.ts#Mailer.send",
-              0.14356
+              0.133267
             ],
             [
               "src/services/mailer.ts#Mailer.sendOrderConfirmation",
-              0.14356
+              0.133267
             ],
             [
               "src/utils/crypto.ts#hashPassword",
-              0.123652
+              0.11687
             ],
             [
               "src/controllers/user.controller.ts#UserController.constructor",
-              0.082357
+              0.074989
             ],
             [
               "src/controllers/user.controller.ts#UserController.create",
-              0.082357
+              0.074989
             ],
             [
               "src/controllers/user.controller.ts#UserController.getById",
-              0.082357
+              0.074989
             ],
             [
               "src/controllers/user.controller.ts#UserController.update",
-              0.082357
+              0.074989
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.074814
+              0.072888
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.074814
+              0.072888
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.074814
+              0.072888
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.074814
+              0.072888
             ]
           ],
           "terms": [
@@ -2152,15 +2152,15 @@
           "flows": [
             [
               "users.create",
-              1.69127
+              1.689579
             ],
             [
               "users.update",
-              0.601523
+              0.601043
             ],
             [
               "users.verifyEmail",
-              0.434415
+              0.44527
             ]
           ],
           "hotspots": [
@@ -2170,11 +2170,11 @@
             ],
             [
               "src/utils/crypto.ts#hashPassword",
-              0.844762
+              0.847163
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
-              0.511641
+              0.503378
             ]
           ],
           "ranked": [
@@ -2184,19 +2184,19 @@
             ],
             [
               "src/utils/crypto.ts#hashPassword",
-              0.844762
+              0.847163
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
-              0.511641
+              0.503378
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.417506
+              0.424557
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.380293
+              0.389837
             ],
             [
               "src/utils/validators.ts#isValidEmail",
@@ -2207,48 +2207,48 @@
               0.35
             ],
             [
-              "src/dto/user.dto.ts#UpdateUserSchema.parse",
-              0.335279
+              "src/utils/crypto.ts#randomToken",
+              0.333617
             ],
             [
-              "src/utils/crypto.ts#randomToken",
-              0.3316
+              "src/dto/user.dto.ts#UpdateUserSchema.parse",
+              0.328338
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.256205
+              0.262128
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.256205
+              0.262128
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.256205
+              0.262128
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.224947
+              0.232963
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.224947
+              0.232963
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.224947
+              0.232963
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.224947
+              0.232963
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema",
-              0.201167
+              0.197003
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema",
-              0.201167
+              0.197003
             ]
           ],
           "terms": [
@@ -2263,15 +2263,15 @@
           "flows": [
             [
               "users.create",
-              1.717359
+              1.715108
             ],
             [
               "users.update",
-              0.804322
+              0.803681
             ],
             [
               "users.verifyEmail",
-              0.580875
+              0.595389
             ]
           ],
           "hotspots": [
@@ -2281,15 +2281,15 @@
             ],
             [
               "src/utils/crypto.ts#hashPassword",
-              0.805296
+              0.808369
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
-              0.585901
+              0.575324
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.465408
+              0.474433
             ],
             [
               "src/utils/validators.ts#isValidEmail",
@@ -2303,15 +2303,15 @@
             ],
             [
               "src/utils/crypto.ts#hashPassword",
-              0.805296
+              0.808369
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
-              0.585901
+              0.575324
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.465408
+              0.474433
             ],
             [
               "src/utils/validators.ts#isValidEmail",
@@ -2322,52 +2322,52 @@
               0.45
             ],
             [
-              "src/dto/user.dto.ts#UpdateUserSchema.parse",
-              0.431073
+              "src/services/user.service.ts#UserService.register",
+              0.429991
             ],
             [
               "src/utils/crypto.ts#randomToken",
-              0.426343
+              0.428936
             ],
             [
-              "src/services/user.service.ts#UserService.register",
-              0.417776
+              "src/dto/user.dto.ts#UpdateUserSchema.parse",
+              0.422149
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.329407
+              0.337021
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.329407
+              0.337021
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.329407
+              0.337021
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.289217
+              0.299524
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.289217
+              0.299524
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.289217
+              0.299524
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.289217
+              0.299524
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema",
-              0.258644
+              0.253289
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema",
-              0.258644
+              0.253289
             ]
           ],
           "terms": [
@@ -2434,15 +2434,15 @@
           "flows": [
             [
               "orders.placeOrder",
-              1.556708
+              1.559911
             ],
             [
               "users.create",
-              0.674703
+              0.674988
             ],
             [
               "users.update",
-              0.674703
+              0.674988
             ]
           ],
           "hotspots": [
@@ -2452,7 +2452,7 @@
             ],
             [
               "src/services/order.service.ts#OrderService.place",
-              0.509073
+              0.521243
             ]
           ],
           "ranked": [
@@ -2462,7 +2462,7 @@
             ],
             [
               "src/services/order.service.ts#OrderService.place",
-              0.509073
+              0.521243
             ],
             [
               "src/services/mailer.ts#Mailer.send",
@@ -2474,143 +2474,143 @@
             ],
             [
               "src/services/order.service.ts#OrderService.constructor",
-              0.417233
+              0.428187
             ],
             [
               "src/services/order.service.ts#OrderService.cancel",
-              0.349603
+              0.359339
             ],
             [
               "src/services/order.service.ts#OrderService.listForUser",
-              0.349603
+              0.359339
             ],
             [
               "src/controllers/order.controller.ts#cancelOrder",
-              0.234206
+              0.234923
             ],
             [
               "src/controllers/order.controller.ts#listMyOrders",
-              0.234206
+              0.234923
             ],
             [
               "src/controllers/order.controller.ts#placeOrder",
-              0.234206
+              0.234923
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.insert",
-              0.162311
+              0.164669
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.listByUser",
-              0.162311
+              0.164669
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.setStatus",
-              0.162311
+              0.164669
             ],
             [
               "src/utils/validators.ts#isValidEmail",
-              0.161878
+              0.162959
             ],
             [
               "src/utils/validators.ts#normalizeEmail",
-              0.161878
+              0.162959
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.160548
+              0.162595
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema.parse",
-              0.15603
+              0.157326
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.151595
+              0.153593
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.146404
+              0.146394
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.110736
+              0.112782
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.110736
+              0.112782
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.110736
+              0.112782
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
-              0.110598
+              0.110609
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema.parse",
-              0.110598
+              0.110609
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.101782
+              0.103781
             ],
             [
               "src/app.ts#GET /health@L10",
-              0.085898
+              0.088518
             ],
             [
               "src/utils/validators.ts#isStrongPassword",
-              0.083528
+              0.084475
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.082365
+              0.084155
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema",
-              0.080803
+              0.08158
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.074531
+              0.076279
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.074531
+              0.076279
             ],
             [
               "src/controllers/user.controller.ts#UserController.constructor",
-              0.069988
+              0.06998
             ],
             [
               "src/controllers/user.controller.ts#UserController.create",
-              0.069988
+              0.06998
             ],
             [
               "src/controllers/user.controller.ts#UserController.getById",
-              0.069988
+              0.06998
             ],
             [
               "src/controllers/user.controller.ts#UserController.update",
-              0.069988
+              0.06998
             ],
             [
               "src/db/client.ts#db.query",
-              0.063963
+              0.063272
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema",
-              0.049347
+              0.049353
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema",
-              0.049347
+              0.049353
             ],
             [
               "src/db/client.ts#db",
-              0.038378
+              0.037963
             ]
           ],
           "terms": [
@@ -2626,15 +2626,15 @@
           "flows": [
             [
               "orders.placeOrder",
-              1.59904
+              1.603178
             ],
             [
               "users.create",
-              0.805191
+              0.805561
             ],
             [
               "users.update",
-              0.805191
+              0.805561
             ]
           ],
           "hotspots": [
@@ -2644,7 +2644,7 @@
             ],
             [
               "src/services/order.service.ts#OrderService.place",
-              0.564621
+              0.580139
             ],
             [
               "src/services/mailer.ts#Mailer.send",
@@ -2652,7 +2652,7 @@
             ],
             [
               "src/services/order.service.ts#OrderService.constructor",
-              0.481797
+              0.495793
             ]
           ],
           "ranked": [
@@ -2662,7 +2662,7 @@
             ],
             [
               "src/services/order.service.ts#OrderService.place",
-              0.564621
+              0.580139
             ],
             [
               "src/services/mailer.ts#Mailer.send",
@@ -2674,143 +2674,143 @@
             ],
             [
               "src/services/order.service.ts#OrderService.constructor",
-              0.481797
+              0.495793
             ],
             [
               "src/services/order.service.ts#OrderService.cancel",
-              0.415111
+              0.427586
             ],
             [
               "src/services/order.service.ts#OrderService.listForUser",
-              0.415111
+              0.427586
             ],
             [
               "src/controllers/order.controller.ts#cancelOrder",
-              0.267259
+              0.268177
             ],
             [
               "src/controllers/order.controller.ts#listMyOrders",
-              0.267259
+              0.268177
             ],
             [
               "src/controllers/order.controller.ts#placeOrder",
-              0.267259
+              0.268177
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.insert",
-              0.175143
+              0.178165
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.listByUser",
-              0.175143
+              0.178165
             ],
             [
               "src/repositories/order.repository.ts#OrderRepository.setStatus",
-              0.175143
+              0.178165
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema.parse",
-              0.167096
+              0.168757
             ],
             [
               "src/utils/validators.ts#isValidEmail",
-              0.166587
+              0.167973
             ],
             [
               "src/utils/validators.ts#normalizeEmail",
-              0.166587
+              0.167973
             ],
             [
               "src/services/user.service.ts#UserService.verifyEmail",
-              0.164884
+              0.167506
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findByEmail",
-              0.153412
+              0.155973
             ],
             [
               "src/controllers/user.controller.ts#UserController.verifyEmail",
-              0.146761
+              0.146748
             ],
             [
               "src/services/user.service.ts#UserService.constructor",
-              0.131675
+              0.134297
             ],
             [
               "src/services/user.service.ts#UserService.register",
-              0.131675
+              0.134297
             ],
             [
               "src/services/user.service.ts#UserService.updateProfile",
-              0.131675
+              0.134297
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema.parse",
-              0.131499
+              0.131513
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema.parse",
-              0.131499
+              0.131513
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.insert",
-              0.120204
+              0.122764
             ],
             [
               "src/app.ts#GET /health@L10",
-              0.11044
+              0.113809
             ],
             [
               "src/utils/validators.ts#isStrongPassword",
-              0.107394
+              0.10861
             ],
             [
               "src/services/user.service.ts#UserService.getById",
-              0.105898
+              0.1082
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.findById",
-              0.095825
+              0.098073
             ],
             [
               "src/repositories/user.repository.ts#UserRepository.update",
-              0.095825
+              0.098073
             ],
             [
               "src/dto/order.dto.ts#CreateOrderSchema",
-              0.091714
+              0.09271
             ],
             [
               "src/controllers/user.controller.ts#UserController.constructor",
-              0.089985
+              0.089974
             ],
             [
               "src/controllers/user.controller.ts#UserController.create",
-              0.089985
+              0.089974
             ],
             [
               "src/controllers/user.controller.ts#UserController.getById",
-              0.089985
+              0.089974
             ],
             [
               "src/controllers/user.controller.ts#UserController.update",
-              0.089985
+              0.089974
             ],
             [
               "src/db/client.ts#db.query",
-              0.082238
+              0.08135
             ],
             [
               "src/dto/user.dto.ts#CreateUserSchema",
-              0.063446
+              0.063453
             ],
             [
               "src/dto/user.dto.ts#UpdateUserSchema",
-              0.063446
+              0.063453
             ],
             [
               "src/db/client.ts#db",
-              0.049343
+              0.04881
             ]
           ],
           "terms": [

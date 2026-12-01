@@ -22,6 +22,9 @@ pub struct RankWeights {
     pub body: f64,
 }
 
+// Also tried (Dec 2026, Directus eval): a migration-file penalty and reciprocal-rank
+// fusion with the BM25 file ranking. Both gained ~1 commit on the tuning set and
+// nothing on held-out commits, so they were dropped.
 pub const RANKERS: &[(&str, RankWeights)] = &[
     ("names", RankWeights { name: 1.0, file: 0.0, body: 0.0 }),
     ("hybrid", RankWeights { name: 0.45, file: 0.35, body: 0.2 }),
