@@ -29,14 +29,17 @@
 | `new Url(x).isAbsolute()` | the constructed class |
 | closures using outer locals | each function also sees its enclosing functions' locals and inner functions |
 | `import … from 'src/services/x'`, `'@app/api/services/x'` | tsconfig `baseUrl`/`paths` aliases, learned from the imports themselves (a prefix used by ≥3 specifiers, most of which name an indexed file once swapped for `` or `src/`), so a tsconfig outside the indexed folder still works |
+| `const x = require('./a')`, `const { f } = require('./a')`, `require('./a').f` | CommonJS: `module.exports = X`, `module.exports = { f, g: require('./g') }`, `exports.f = ...`, and `const Users = module.exports; Users.f = ...`. A module that is a function of its exports (`module.exports = function (User) { User.f = ... }`) adds `f` to the module that applies it (`require('./f')(User)`). |
+| `api.users.update()`, `controllers.write.users.get` | member paths through modules (`api` exports `users: require('./users')`) |
+| `helpers.m()` with `helpers.m = function () {}` | functions assigned onto a module-level object |
 
-Not handled yet: fully inferred types (no annotation, no `new`), generics, handlers stored in maps, CommonJS `require`.
+Not handled yet: fully inferred types (no annotation, no `new`), generics, handlers stored in maps, dynamic `require(variable)`.
 
 ## Known limits / next steps
 
 - **Lexical ranking only** — no LLM yet; ambiguous queries can put a near miss first (e.g. `verifyEmail` for "email validation"). Next: a cached LLM summary per flow, optionally rerank the top ~10.
 - **Flows don't help ranking yet** — hit rates are similar on and off traced flows; their value today is the ordered chain in the output.
-- **Express and NestJS only** — next adapters: Fastify, Koa, Next.js route files, tRPC, queue consumers, cron. `router.route('/x').get()` chains, NestJS `RouterModule` prefixes and GraphQL resolvers aren't handled.
+- **Express and NestJS only** — next adapters: Fastify, Koa, Next.js route files, tRPC, queue consumers, cron. `router.route('/x').get()` chains, NestJS `RouterModule` prefixes and GraphQL resolvers aren't handled, nor a project's own route helpers (NodeBB's `setupApiRoute(router, 'get', '/x', ...)`).
 - **Deep flows** — tracing can still wander into cross-cutting checks (e.g. license checks); stop at domain-layer boundaries.
 - **Full re-index on change** — fast enough today (~0.35 s); incremental indexing only if larger repos need it.
 - **Inherited methods** — `Class.method` for a method defined on a base class resolves to a candidate list, not the base method directly.

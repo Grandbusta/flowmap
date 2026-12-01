@@ -31,6 +31,8 @@ pub enum Callee {
     New(String),
     /// <call>.m(): f().m(), new X().m(), (await f()).m()
     CallMember(Box<Callee>, String),
+    /// a.b.m(), a.b.c.m(): a namespace path (`api.users.update` with CommonJS modules)
+    Path(String, Vec<String>, String),
 }
 
 #[derive(Clone, Debug)]
@@ -58,6 +60,8 @@ pub enum Import {
     Named(String, String), // source, imported
     Default(String),
     Namespace(String),
+    /// `const x = require('./a')`: a's `module.exports` (its default if it assigned one, else the module).
+    Cjs(String),
 }
 
 #[derive(Default)]
@@ -158,7 +162,7 @@ const ROUTER_TYPES: &[&str] = &["Router", "IRouter", "Express", "Application"];
 fn creates_router(e: &Expression) -> bool {
     match unwrap_await(e) {
         Expression::CallExpression(c) => matches!(to_callee(&c.callee), Some(Callee::Ident(n)) if n == "express" || n == "Router")
-            || matches!(to_callee(&c.callee), Some(Callee::Member(_, m)) if m == "Router"),
+            || matches!(to_callee(&c.callee), Some(Callee::Member(_, m) | Callee::CallMember(_, m)) if m == "Router"),
         _ => false,
     }
 }
@@ -310,10 +314,43 @@ pub fn to_callee(e: &Expression) -> Option<Callee> {
                 Expression::StaticMemberExpression(m2) if matches!(m2.object.get_inner_expression(), Expression::ThisExpression(_)) => {
                     Some(Callee::ThisField(m2.property.name.to_string(), prop.to_string()))
                 }
+                Expression::StaticMemberExpression(_) => member_path(&m.object).map(|(root, mids)| Callee::Path(root, mids, prop.to_string())),
                 other => result_callee(other).map(|inner| Callee::CallMember(Box::new(inner), prop.to_string())),
             }
         }
         _ => None,
+    }
+}
+
+/// `a.b.c` -> ("a", ["b", "c"]); None unless rooted at a plain identifier.
+fn member_path(e: &Expression) -> Option<(String, Vec<String>)> {
+    match e.get_inner_expression() {
+        Expression::Identifier(id) => Some((id.name.to_string(), vec![])),
+        Expression::StaticMemberExpression(m) => {
+            let (root, mut mids) = member_path(&m.object)?;
+            mids.push(m.property.name.to_string());
+            Some((root, mids))
+        }
+        _ => None,
+    }
+}
+
+/// `require('./a')` -> "./a"
+fn require_src(e: &Expression) -> Option<String> {
+    match e.get_inner_expression() {
+        Expression::CallExpression(c) if matches!(c.callee.get_inner_expression(), Expression::Identifier(id) if id.name == "require") => {
+            c.arguments.first().and_then(|a| a.as_expression()).and_then(string_value)
+        }
+        _ => None,
+    }
+}
+
+/// `module.exports`, `exports`
+fn is_module_exports(e: &Expression) -> bool {
+    match e.get_inner_expression() {
+        Expression::Identifier(id) => id.name == "exports",
+        Expression::StaticMemberExpression(m) => m.property.name == "exports" && matches!(m.object.get_inner_expression(), Expression::Identifier(o) if o.name == "module"),
+        _ => false,
     }
 }
 
@@ -339,6 +376,12 @@ struct Ex<'s> {
     names: HashMap<u32, (String, &'static str, Span)>,
     /// span start of an anonymous function passed to a route registration -> label
     route_cb: HashMap<u32, String>,
+    /// `const Users = module.exports`: assignments to `Users.x` export `x`.
+    exports_alias: HashSet<String>,
+    /// Parameters of top-level functions: `module.exports = function (User) { User.x = ... }`
+    /// adds `x` to the module it is applied to (`require('./data')(User)`).
+    top_params: HashSet<String>,
+    synth: usize,
 }
 
 impl<'s> Ex<'s> {
@@ -399,6 +442,13 @@ impl<'s> Ex<'s> {
 
     /// Decide whether a function becomes a node; returns its index if so.
     fn enter_fn(&mut self, span: Span, decl_name: Option<String>, params: &FormalParameters, ret: Option<String>) -> Option<usize> {
+        if self.fn_stack.is_empty() {
+            for p in &params.items {
+                if let BindingPatternKind::BindingIdentifier(id) = &p.pattern.kind {
+                    self.top_params.insert(id.name.to_string());
+                }
+            }
+        }
         let idx = if let Some((name, kind, owner)) = self.names.remove(&span.start) {
             Some(self.add_node(name, kind, owner, span))
         } else if let Some(n) = decl_name {
@@ -435,6 +485,31 @@ impl<'s> Ex<'s> {
         idx
     }
 
+    /// An inline `require('./x')` used as a value: bind it to a synthetic local import.
+    fn synth_require(&mut self, src: String) -> String {
+        self.synth += 1;
+        let name = format!("__require{}", self.synth);
+        self.f.imports.insert(name.clone(), Import::Cjs(src));
+        name
+    }
+
+    /// `module.exports.k = v`, `exports.k = v`, `Alias.k = v`, `{ k: v }` in `module.exports = {...}`:
+    /// record what `k` exports. Functions are named before the walk and linked after it.
+    fn export_value(&mut self, key: &str, v: &Expression, node_name: &str, owner: Span) -> Option<(String, u32)> {
+        let v = v.get_inner_expression();
+        if let Some(src) = require_src(v) {
+            let local = self.synth_require(src);
+            self.f.exports.insert(key.to_string(), local);
+        } else if let Expression::Identifier(id) = v {
+            self.f.exports.insert(key.to_string(), id.name.to_string());
+        } else if is_fn(v) {
+            self.names.insert(v.span().start, (node_name.to_string(), "function", owner));
+            self.f.exports.insert(key.to_string(), node_name.to_string());
+            return Some((node_name.to_string(), v.span().start));
+        }
+        None
+    }
+
     fn push_call(&mut self, c: Callee) {
         if let Some(&top) = self.fn_stack.last() {
             self.f.nodes[top].calls.push(c);
@@ -451,6 +526,10 @@ impl<'s> Ex<'s> {
             Expression::FunctionExpression(f) => {
                 self.route_cb.insert(f.span.start, label.to_string());
                 vec![ArgDesc::Inline(f.span.start)]
+            }
+            Expression::CallExpression(_) if require_src(e).is_some() => {
+                let local = self.synth_require(require_src(e).unwrap());
+                vec![ArgDesc::Ref(Callee::Ident(local))]
             }
             Expression::CallExpression(c) if depth == 0 => {
                 let Some(callee) = to_callee(&c.callee) else { return vec![] };
@@ -678,10 +757,36 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
     }
 
     fn visit_variable_declarator(&mut self, it: &VariableDeclarator<'a>) {
+        // CommonJS: const { a, b: c } = require('./x')
+        if let (BindingPatternKind::ObjectPattern(o), Some(src)) = (&it.id.kind, it.init.as_ref().and_then(require_src)) {
+            for p in &o.properties {
+                if let (Some(key), BindingPatternKind::BindingIdentifier(local)) = (p.key.static_name(), &p.value.kind) {
+                    self.f.imports.insert(local.name.to_string(), Import::Named(src.clone(), key.to_string()));
+                }
+            }
+            return;
+        }
         let BindingPatternKind::BindingIdentifier(id) = &it.id.kind else {
             walk::walk_variable_declarator(self, it);
             return;
         };
+        if let Some(init) = &it.init {
+            // const x = require('./a'); const y = require('./a').y; const Users = module.exports
+            if let Some(src) = require_src(init) {
+                self.f.imports.insert(id.name.to_string(), Import::Cjs(src));
+                return;
+            }
+            if let Expression::StaticMemberExpression(m) = init.get_inner_expression() {
+                if let Some(src) = require_src(&m.object) {
+                    self.f.imports.insert(id.name.to_string(), Import::Named(src, m.property.name.to_string()));
+                    return;
+                }
+            }
+            if is_module_exports(init) {
+                self.exports_alias.insert(id.name.to_string());
+                return;
+            }
+        }
         let name = id.name.to_string();
         let module_level = self.fn_stack.is_empty();
         if it.init.as_ref().is_some_and(creates_router) || type_ref_name(&it.id.type_annotation).is_some_and(|t| ROUTER_TYPES.contains(&t.as_str())) {
@@ -774,7 +879,76 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
         }
     }
 
+    fn visit_assignment_expression(&mut self, it: &AssignmentExpression<'a>) {
+        let mut pending: Vec<(String, u32)> = vec![];
+        if let AssignmentTarget::StaticMemberExpression(m) = &it.left {
+            let key = m.property.name.to_string();
+            let obj = m.object.get_inner_expression();
+            let rhs = it.right.get_inner_expression();
+            if is_module_exports(&m.object) && !matches!(obj, Expression::Identifier(_)) || matches!(obj, Expression::Identifier(id) if id.name == "exports") {
+                // module.exports.k = v / exports.k = v
+                pending.extend(self.export_value(&key, rhs, &key, it.span));
+            } else if key == "exports" && matches!(obj, Expression::Identifier(id) if id.name == "module") {
+                // module.exports = v
+                match rhs {
+                    Expression::ObjectExpression(o) => {
+                        for p in &o.properties {
+                            if let ObjectPropertyKind::ObjectProperty(p) = p {
+                                if let Some(k) = p.key.static_name() {
+                                    pending.extend(self.export_value(&k, &p.value, &k, p.span));
+                                }
+                            }
+                        }
+                    }
+                    Expression::NewExpression(_) => {
+                        if let Some(t) = new_class_name(rhs) {
+                            self.f.var_types.insert("__module_exports".into(), t);
+                            self.f.exports.insert("default".into(), "__module_exports".into());
+                        }
+                    }
+                    Expression::ClassExpression(c) => {
+                        let n = c.id.as_ref().map(|i| i.name.to_string()).unwrap_or_else(|| "AnonymousClass".into());
+                        self.f.exports.insert("default".into(), n);
+                    }
+                    _ => {
+                        if let Some(src) = require_src(rhs) {
+                            self.f.star_reexports.push(src.clone());
+                            self.f.reexports.push(("default".into(), src, "default".into()));
+                        } else {
+                            pending.extend(self.export_value("default", rhs, "default", it.span));
+                        }
+                    }
+                }
+            } else if let (Expression::Identifier(o), true) = (obj, is_fn(rhs)) {
+                // Users.x = async (req, res) => ...: a named function, exported via an alias of
+                // module.exports or a mixin parameter.
+                let name = format!("{}.{key}", o.name);
+                self.names.insert(rhs.span().start, (name.clone(), "function", it.span));
+                pending.push((name.clone(), rhs.span().start));
+                if self.exports_alias.contains(o.name.as_str()) || (!self.fn_stack.is_empty() && self.top_params.contains(o.name.as_str())) {
+                    self.f.exports.insert(key, name);
+                }
+            } else if let Expression::Identifier(o) = obj {
+                if self.exports_alias.contains(o.name.as_str()) {
+                    pending.extend(self.export_value(&key, rhs, &format!("{}.{key}", o.name), it.span));
+                }
+            }
+        }
+        walk::walk_assignment_expression(self, it);
+        for (name, start) in pending {
+            if let Some(&i) = self.f.span_to_node.get(&start) {
+                self.f.top.entry(name).or_insert(i);
+            }
+        }
+    }
+
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
+        // require('./data')(User) with `User = module.exports`: data.js adds members to this module.
+        if let (Some(src), Some(Expression::Identifier(arg))) = (require_src(&it.callee), it.arguments.first().and_then(|a| a.as_expression()).map(|e| e.get_inner_expression())) {
+            if self.exports_alias.contains(arg.name.as_str()) {
+                self.f.star_reexports.push(src);
+            }
+        }
         if let Some(c) = to_callee(&it.callee) {
             self.push_call(c);
         }
@@ -836,6 +1010,9 @@ pub fn extract_file(rel: &str, src: &str) -> FileFacts {
         class_stack: vec![],
         names: HashMap::new(),
         route_cb: HashMap::new(),
+        exports_alias: HashSet::new(),
+        top_params: HashSet::new(),
+        synth: 0,
     };
     ex.visit_program(&ret.program);
     ex.f

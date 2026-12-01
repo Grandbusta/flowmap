@@ -68,7 +68,7 @@ impl<'f> Linker<'f> {
         let mut specs: HashSet<&str> = HashSet::new();
         for f in self.files {
             let imported = f.imports.values().map(|i| match i {
-                Import::Named(s, _) | Import::Default(s) | Import::Namespace(s) => s.as_str(),
+                Import::Named(s, _) | Import::Default(s) | Import::Namespace(s) | Import::Cjs(s) => s.as_str(),
             });
             specs.extend(imported.chain(f.reexports.iter().map(|r| r.1.as_str())).chain(f.star_reexports.iter().map(|s| s.as_str())).filter(|s| !s.starts_with('.')));
         }
@@ -199,6 +199,17 @@ impl<'f> Linker<'f> {
                 let t = self.resolve_module(file, &src)?;
                 self.resolve_export(t, "default", depth + 1)
             }
+            Some(Import::Cjs(src)) => {
+                // module.exports = X -> X; otherwise the module's named exports
+                let src = src.clone();
+                let t = self.resolve_module(file, &src)?;
+                let tf = &self.files[t];
+                if tf.exports.contains_key("default") || tf.reexports.iter().any(|r| r.0 == "default") {
+                    self.resolve_export(t, "default", depth + 1)
+                } else {
+                    Some(Sym::Namespace(t))
+                }
+            }
             Some(Import::Namespace(src)) => {
                 let src = src.clone();
                 self.resolve_module(file, &src).map(Sym::Namespace)
@@ -249,7 +260,19 @@ impl<'f> Linker<'f> {
                 let obj = self.files[file].nodes[local].name.clone();
                 self.files[file].top.get(&format!("{obj}.{m}")).map(|&i| self.gid(file, i))
             }
-            Sym::Var(..) => None,
+            Sym::Var(f, v) => {
+                // const helpers = {}; helpers.m = function () {}
+                let key = format!("{}.{m}", self.names[v]);
+                self.files[f].top.get(&key).map(|&i| self.gid(f, i))
+            }
+        }
+    }
+
+    /// `a.b` where `a` is a module: its export `b` (`api.users` with `users: require('./users')`).
+    fn member_sym(&mut self, s: Sym, p: &str) -> Option<Sym> {
+        match s {
+            Sym::Namespace(t) => self.resolve_export(t, p, 0),
+            _ => None,
         }
     }
 
@@ -324,6 +347,16 @@ impl<'f> Linker<'f> {
                 let ty = self.field_type(file, &cls, field, 0)?;
                 let s = self.resolve_type(file, &ty.1, 0).or_else(|| if ty.0 != file { self.resolve_type(ty.0, &ty.1, 0) } else { None })?;
                 self.method_of(s, m)
+            }
+            Callee::Path(root, mids, m) => {
+                if local_types.contains_key(root) || init_calls.contains_key(root) {
+                    return None;
+                }
+                let mut sym = self.resolve_local(file, root, 0)?;
+                for p in mids {
+                    sym = self.member_sym(sym, p)?;
+                }
+                self.method_of(sym, m)
             }
             Callee::Member(o, m) => {
                 if let Some(t) = local_types.get(o) {

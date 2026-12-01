@@ -31,17 +31,18 @@ On unseen commits flowmap puts a changed file in its top 5 **7–12 points more 
 
 ## Results on codebases it was never tuned on
 
-The ranking was developed on Directus only. To check it generalises, the same eval ran on the newest 100 qualifying commits of three other open-source backends, with no changes to flowmap between runs:
+The ranking was developed on Directus only. To check it generalises, the same eval ran on the newest 100 qualifying commits of four other open-source backends, with no changes to flowmap between runs:
 
 | codebase | framework | commits | hit@1 | hit@5 | hit@10 | MRR | tokens to first hit* |
 |---|---|---|---|---|---|---|---|
 | [Medplum](https://github.com/medplum/medplum) `packages/server` @ `3a84774bf` | Express | 100 | **58%** vs 45% | **78%** vs 72% | **87%** vs 84% | **0.68** vs 0.58 | **1,311** vs 5,697 |
 | [Immich](https://github.com/immich-app/immich) `server` @ `91d4ccc1a` | NestJS | 100 | **52%** vs 44% | **80%** vs 74% | **89%** vs 84% | **0.64** vs 0.58 | **1,242** vs 5,000 |
 | [Ghostfolio](https://github.com/ghostfolio/ghostfolio) `apps/api` @ `df7b8138` | NestJS | 100 | **47%** vs 38% | **74%** vs 69% | **83%** vs 78% | **0.60** vs 0.52 | **1,739** vs 5,980 |
+| [NodeBB](https://github.com/NodeBB/NodeBB) `src` @ `6c8bef2f7` | Express, CommonJS JavaScript | 100 | **42%** vs 24% | **71%** vs 61% | **80%** vs 74% | **0.55** vs 0.41 | **1,071** vs 5,087 |
 
 Each cell is flowmap · hybrid vs the BM25 whole-file baseline. \* Same measure as above.
 
-On all three, flowmap is ahead at every cutoff and reaches the changed file with **3–4× fewer tokens** (a larger gap than on Directus, where files are smaller). Reproduce, e.g.:
+On all four, flowmap is ahead at every cutoff and reaches the changed file with **3–5× fewer tokens** (a larger gap than on Directus, where files are smaller). NodeBB is plain CommonJS JavaScript. Before `require`/`module.exports` support, flowmap linked 1,263 of its call sites and only 3 of the 100 changes lay on a traced flow; with it, 5,943 links and 35 on a flow, which moved hit@1 from 36% to 42%, hit@5 from 67% to 71% and MRR from 0.48 to 0.55, with no change on the ES-module codebases. Reproduce, e.g.:
 
 ```bash
 git clone --filter=blob:none --sparse https://github.com/immich-app/immich.git eval/repos/immich
