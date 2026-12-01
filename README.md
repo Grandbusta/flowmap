@@ -1,10 +1,45 @@
 # flowmap
 
-flowmap maps a TypeScript/JavaScript codebase by **feature flow** — entry point → middleware → controller → validation → service → data — so an LLM can be pointed straight at the few spans that matter for a task instead of exploring the repo.
+Give your coding agent a map of your codebase. flowmap indexes a TypeScript/JavaScript project by **feature flow** (route → middleware → controller → validation → service → data), so when you ask Claude to "fix the user email validation" it starts from the right lines instead of grepping and reading whole files. On real commits it reaches the code that changed with **~35–40% fewer tokens** than search-and-read (see [Evaluation](#evaluation)).
+
+## Quick start
+
+**1. Install** (macOS, Linux):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Grandbusta/flowmap/main/install.sh | sh
+```
+
+**2. Index your project:**
+
+```bash
+cd your-project
+flowmap index        # writes .flowmap/index.json (~0.35 s for 1,300 files)
+```
+
+Add `.flowmap/` to your `.gitignore`.
+
+**3. Connect Claude Code:**
+
+```bash
+claude mcp add flowmap -- flowmap mcp --root .
+```
+
+That's it: ask Claude for changes as usual. It reads the index first (`find`), then only the spans it points to.
+
+**4. Optional: automatic context.** Let flowmap add the likely starting points to your prompts before Claude even starts (see [Automatic context](#automatic-context-hook)):
+
+```bash
+flowmap hook --print-config     # paste into .claude/settings.json
+```
+
+**Keeping the index current:** re-run `flowmap index` whenever you like. You don't have to: the MCP server, the hook and the CLI all use the saved index while it's newer than your source files, and rebuild it automatically when it isn't.
+
+## What Claude sees
+
+For "fix the user email validation", `find` returns pointers, never code bodies:
 
 ```
-$ flowmap find "fix the user email validation"
-
 EDIT POINTS (start here)
 ★ src/utils/validators.ts:3-5   function isValidEmail(email: string): boolean [validation]  in users.create, users.update
 ★ src/dto/user.dto.ts:20-26     UpdateUserSchema.parse  parse(input) [validation,errors]  in users.update
@@ -20,65 +55,61 @@ users.update  PATCH /api/users/:id  (src/routes/user.routes.ts:11)
   svc   UserService.updateProfile  src/services/user.service.ts:26-38
 ```
 
-Output is pointers only (file:line ranges, one-line signatures, layer tags), never code bodies. A Directus-sized API (1,276 files) indexes in **~0.35 s** using **~85 MB**, and a query takes **~40 ms**.
-
-## Install
-
-macOS and Linux:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Grandbusta/flowmap/main/install.sh | sh
-```
-
-This downloads the right prebuilt binary from [GitHub Releases](https://github.com/Grandbusta/flowmap/releases), verifies its SHA-256 checksum and installs it to `~/.local/bin` (`FLOWMAP_INSTALL_DIR` to change, `FLOWMAP_VERSION=v0.1.0` to pin a release). Linux builds are static, so they run on any distribution.
-
-Windows: download `flowmap-x86_64-pc-windows-msvc.zip` from the [latest release](https://github.com/Grandbusta/flowmap/releases/latest) and put `flowmap.exe` on your `PATH`.
-
-From source (Rust 1.85+): `cargo install --locked --git https://github.com/Grandbusta/flowmap flowmap`
-
-## Use
-
-```bash
-cd your-project
-flowmap find "fix the user email validation"     # index is built on first use (~0.35 s for 1,300 files)
-claude mcp add flowmap -- flowmap mcp --root .     # give Claude Code the tools
-```
-
-All commands:
-
-```bash
-flowmap index --root path/to/repo        # writes path/to/repo/.flowmap/index.json
-flowmap flows --root path/to/repo        # one line per flow (~10 tokens each)
-flowmap find "<task>" --root path/to/repo [--json] [--top N] [--ranker names|hybrid|hybrid-file]
-flowmap show users.update --root path/to/repo
-flowmap expand UserService.updateProfile --root path/to/repo [--no-code]
-flowmap who-uses isValidEmail --root path/to/repo [--depth N]
-flowmap stats --root path/to/repo
-```
-
-Try it on the bundled fixture: `flowmap find "orders can be cancelled by other users" --root fixtures/express-app`.
-
-Commands reuse the saved index while it is newer than every source file and rebuild it otherwise.
-
-## Use it from a coding agent (MCP)
-
-`flowmap mcp` serves the same features as [MCP](https://modelcontextprotocol.io) tools over stdio. Register it with Claude Code from the repo you want mapped:
-
-```bash
-claude mcp add flowmap -- flowmap mcp --root .
-```
-
-Any other MCP client: command `flowmap`, arguments `mcp --root <repo>`.
+### MCP tools
 
 | Tool | What it returns |
 |---|---|
-| `find(task)` | Edit points (file:line + signature) and the flows they sit on, for a task in plain words. The server's instructions tell the agent to call this first. |
-| `expand(symbol)` | One symbol in context: signature, layer, flows, callees, callers and its numbered source lines (`include_code`, `max_lines`). |
+| `find(task)` | Edit points (file:line + signature) and the flows they sit on, for a task in plain words. The server tells the agent to call this before searching or reading files. |
+| `expand(symbol)` | One symbol in context: signature, layer, flows, callees, callers and its numbered source lines (`include_code`, `max_lines`). Replaces reading whole files. |
 | `who_uses(symbol, depth)` | Callers up to `depth` levels and every flow that reaches the symbol: what a change could break. |
 | `show_flow(id)` | The full ordered skeleton of one flow. |
-| `list_flows(filter)` | Every flow, one line each. |
+| `list_flows(filter)` | Every flow, one line each: a cheap overview of what the app does. |
 
-Symbols can be ids from `find` (`src/services/users.ts#UsersService.updateOne`), qualified names (`UsersService.updateOne`) or bare names; ambiguous or inherited names come back as a list of candidates. The index is kept in memory and rebuilt automatically when indexed files change (a fingerprint check of a few ms per call; a rebuild is ~0.35 s on a 1,300-file API).
+Symbols can be ids from `find` (`src/services/users.ts#UsersService.updateOne`), qualified names (`UsersService.updateOne`) or bare names; ambiguous or inherited names come back as a list of candidates. Other MCP clients: command `flowmap`, arguments `mcp --root <project>`.
+
+## Automatic context (hook)
+
+*Experimental.* With MCP, the agent still has to decide to call `find`. The hook removes that step: Claude Code runs `flowmap hook` on every prompt, and when the prompt looks like a code task with a confident match, flowmap adds the edit points and the top flow (~800 tokens) to the prompt's context. For anything else (chat, slash commands, `commit and push`, `run the tests`, general questions) it adds nothing.
+
+Enable it per project in `.claude/settings.json` (or `~/.claude/settings.json` for every project):
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "flowmap hook", "timeout": 15 }] }
+    ]
+  }
+}
+```
+
+It only runs in folders with a `package.json`/`tsconfig.json`/`jsconfig.json`, never blocks or fails a prompt, and takes ~50 ms with a saved index. `FLOWMAP_HOOK=off` disables it; `FLOWMAP_HOOK_DEBUG=1` logs each decision to stderr.
+
+On Directus (1,300 files): it fired on 92% of 120 real commit messages, and in ~70% of those the injected edit points included a file the commit actually changed. It stayed silent on 30/30 workflow and chat prompts it was tuned on, and on 21/25 unseen ones; the misses were repo-maintenance requests like "delete node_modules".
+
+## Other ways to install
+
+- **Windows:** download `flowmap-x86_64-pc-windows-msvc.zip` from the [latest release](https://github.com/Grandbusta/flowmap/releases/latest) and put `flowmap.exe` on your `PATH`.
+- **Pin a version or change the folder:** `FLOWMAP_VERSION=v0.1.0 FLOWMAP_INSTALL_DIR=/usr/local/bin sh install.sh`. The installer verifies each download's SHA-256 checksum; Linux builds are static and run on any distribution.
+- **From source** (Rust 1.85+): `cargo install --locked --git https://github.com/Grandbusta/flowmap flowmap`
+
+## CLI (inspect and script)
+
+You don't need these for day-to-day use; they show exactly what the agent sees, and suit scripts and agents without MCP.
+
+```bash
+flowmap index                        # build .flowmap/index.json for the current folder
+flowmap find "<task>" [--json] [--top N] [--ranker names|hybrid|hybrid-file]
+flowmap expand UserService.updateProfile [--no-code]
+flowmap who-uses isValidEmail [--depth N]
+flowmap show users.update
+flowmap flows                        # one line per flow
+flowmap stats
+flowmap mcp                          # the MCP server (stdio)
+flowmap hook                         # the Claude Code hook (JSON on stdin)
+```
+
+Every command takes `--root DIR` (default: the current folder). Try it on the bundled fixture: `flowmap find "orders can be cancelled by other users" --root fixtures/express-app`.
 
 ## Layout
 
@@ -105,7 +136,8 @@ eval/                   cloned repos and results (git-ignored)
 | Query | `flowmap-core/src/query.rs` | Hybrid score per symbol: IDF-weighted name/concern match + BM25 of the symbol's file (term counts stored in the index) + how many query words the body uses within that file. Max 2 edit points per file; flows ranked by the best symbols they contain. |
 | Format | `flowmap-core/src/format.rs` | Top flow in full; lower flows collapsed to the entry chain plus the path to each ★. |
 | Navigate | `flowmap-core/src/navigate.rs` | Symbol lookup by id, qualified or bare name; reverse call graph for callers; `expand` and `who_uses` views. |
-| Serve | `flowmap-mcp/src/lib.rs` | MCP over stdio (JSON-RPC 2.0): `initialize`, `ping`, `tools/list`, `tools/call`; in-memory index refreshed when sources change. |
+| Serve | `flowmap-mcp/src/lib.rs` | MCP over stdio (JSON-RPC 2.0): `initialize`, `ping`, `tools/list`, `tools/call`; answers from the saved index, rebuilt when sources change. |
+| Hook | `flowmap-cli/src/hook.rs` | Claude Code `UserPromptSubmit` hook: ignores workflow/chat words, requires several matching words (or one rare word plus change intent like "fix"/"add"), then injects `find` output as `additionalContext`. |
 
 ### Call resolution without a type checker
 
@@ -123,7 +155,7 @@ eval/                   cloned repos and results (git-ignored)
 
 Not handled yet: fully inferred types (no annotation, no `new`), generics, tsconfig path aliases, handlers stored in maps.
 
-## Evaluation (git-history replay)
+## Evaluation
 
 ```bash
 git clone --filter=blob:none --sparse https://github.com/directus/directus.git eval/repos/directus
@@ -180,4 +212,5 @@ git tag v0.1.0 && git push origin v0.1.0
 - **Deep flows** — tracing can still wander into cross-cutting checks (e.g. license checks); stop at domain-layer boundaries.
 - **Full re-index on change** — fast enough today (~0.35 s); incremental indexing only if larger repos need it.
 - **Inherited methods** — `Class.method` for a method defined on a base class resolves to a candidate list, not the base method directly.
+- **Hook gating is heuristic** — tuned on Directus; may fire on repo-maintenance requests and skip terse prompts with only common words.
 - **Eval measures pointing, not agents** — the token model is a proxy; a real agent A/B (same task with/without flowmap) is the stronger test.

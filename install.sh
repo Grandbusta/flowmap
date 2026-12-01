@@ -83,5 +83,6 @@ case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;
   *) say "$INSTALL_DIR is not on your PATH; add it, e.g.: export PATH=\"$INSTALL_DIR:\$PATH\"" ;;
 esac
-say "give your coding agent the tools (run inside your project):"
-say "  claude mcp add flowmap -- $INSTALL_DIR/flowmap mcp --root ."
+say "next, inside your project:"
+say "  flowmap index                                   # build the map"
+say "  claude mcp add flowmap -- flowmap mcp --root .  # let Claude Code use it"

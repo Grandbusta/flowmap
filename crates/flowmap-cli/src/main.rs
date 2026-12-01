@@ -1,5 +1,7 @@
 //! `flowmap` — map a codebase's feature flows so agents read only what a task needs.
 
+mod hook;
+
 use anyhow::{Result, bail};
 use flowmap_core::build::{build_index, get_index, save_index};
 use flowmap_core::format::{approx_tokens, format_flow, format_flow_list, format_query};
@@ -23,6 +25,8 @@ const USAGE: &str = "flowmap — map feature flows so agents read only what a ta
                                         callers and flows a change would affect
   flowmap stats [--root DIR]                 index size and token estimates
   flowmap mcp [--root DIR]                   serve the tools above over MCP (stdio)
+  flowmap hook [--root DIR]                  Claude Code UserPromptSubmit hook (reads JSON on stdin)
+  flowmap hook --print-config                settings.json snippet that enables the hook
   flowmap --version
 
 rankers: names, hybrid (default), hybrid-file";
@@ -35,14 +39,20 @@ struct Args {
     ranker: String,
     depth: usize,
     code: bool,
+    root_set: bool,
+    print_config: bool,
 }
 
 fn parse_args() -> Result<Args> {
-    let mut a = Args { positional: vec![], root: PathBuf::from("."), json: false, top: None, ranker: "hybrid".into(), depth: 2, code: true };
+    let mut a = Args { positional: vec![], root: PathBuf::from("."), json: false, top: None, ranker: "hybrid".into(), depth: 2, code: true, root_set: false, print_config: false };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
-            "--root" => a.root = PathBuf::from(it.next().unwrap_or_default()),
+            "--root" => {
+                a.root = PathBuf::from(it.next().unwrap_or_default());
+                a.root_set = true;
+            }
+            "--print-config" => a.print_config = true,
             "--json" => a.json = true,
             "--top" => a.top = it.next().and_then(|v| v.parse().ok()),
             "--ranker" => a.ranker = it.next().unwrap_or_default(),
@@ -133,6 +143,8 @@ fn main() -> Result<()> {
             }
         }
         "mcp" => flowmap_mcp::serve(&a.root)?,
+        "hook" if a.print_config => println!("{}", hook::CONFIG_SNIPPET),
+        "hook" => hook::run(a.root_set.then(|| a.root.clone())),
         "version" => println!("flowmap {}", env!("CARGO_PKG_VERSION")),
         "stats" => {
             let index = get_index(&a.root)?;

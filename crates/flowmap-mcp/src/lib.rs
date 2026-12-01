@@ -1,16 +1,16 @@
 //! MCP server for flowmap, over stdio (newline-delimited JSON-RPC 2.0).
 //!
 //! Implements the slice of the Model Context Protocol a tool server needs:
-//! `initialize`, `ping`, `tools/list` and `tools/call`. The index lives in memory
-//! and is rebuilt automatically (≈0.3 s on a large API) whenever the indexed
-//! source files change, so agents never query a stale map.
+//! `initialize`, `ping`, `tools/list` and `tools/call`. It answers from the saved
+//! index (`flowmap index`) and rebuilds it automatically (≈0.3 s on a large API)
+//! only when the indexed source files change, so agents never query a stale map.
 //!
 //! Register with Claude Code:
 //!
 //!   claude mcp add flowmap -- /path/to/flowmap mcp --root /path/to/repo
 
 use anyhow::Result;
-use flowmap_core::build::{build_index, fingerprint, save_index};
+use flowmap_core::build::{build_index, fingerprint, get_index, save_index};
 use flowmap_core::format::{format_flow, format_query};
 use flowmap_core::model::FeatureIndex;
 use flowmap_core::navigate::{Lookup, format_expand, format_lookup_failure, format_who_uses, lookup};
@@ -39,14 +39,23 @@ impl Server {
         Ok(Server { root: root.canonicalize()?, index: None, fingerprint: (0, 0, 0) })
     }
 
-    /// Rebuild the index if any indexed source file was added, removed or changed.
+    /// The index to answer from. First use: the saved `.flowmap/index.json` (from
+    /// `flowmap index`) if it is newer than the sources, else a fresh build.
+    /// Later uses: rebuilt only when an indexed source file is added, removed or
+    /// changed.
     fn index(&mut self) -> Result<&FeatureIndex> {
         let fp = fingerprint(&self.root);
-        if self.index.is_none() || fp != self.fingerprint {
+        if self.index.is_none() {
+            let t0 = Instant::now();
+            let ix = get_index(&self.root)?;
+            eprintln!("flowmap: loaded {} symbols, {} flows in {}ms", ix.nodes.len(), ix.flows.len(), t0.elapsed().as_millis());
+            self.index = Some(ix);
+            self.fingerprint = fp;
+        } else if fp != self.fingerprint {
             let t0 = Instant::now();
             let (ix, _) = build_index(&self.root)?;
-            let _ = save_index(&self.root, &ix); // best effort: lets the CLI reuse it
-            eprintln!("flowmap: indexed {} symbols, {} flows in {}ms", ix.nodes.len(), ix.flows.len(), t0.elapsed().as_millis());
+            let _ = save_index(&self.root, &ix); // keep the saved index current for the CLI and hook
+            eprintln!("flowmap: sources changed; re-indexed {} symbols, {} flows in {}ms", ix.nodes.len(), ix.flows.len(), t0.elapsed().as_millis());
             self.index = Some(ix);
             self.fingerprint = fp;
         }
