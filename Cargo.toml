@@ -5,7 +5,7 @@ members = ["crates/flowmap-core", "crates/flowmap-cli", "crates/flowmap-eval", "
 default-members = ["crates/flowmap-core", "crates/flowmap-cli", "crates/flowmap-eval", "crates/flowmap-mcp"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
