@@ -1,0 +1,44 @@
+# How it works
+
+| Stage | Module | What it does |
+|---|---|---|
+| Extract | `flowmap-core/src/extract.rs` | [oxc](https://oxc.rs) parses every file in parallel. Records named callables (functions, methods, arrow-function class fields, object-literal methods such as schema objects), anonymous route callbacks, calls, imports/exports, class field types, local variable types, return types, Express registrations and NestJS decorators. Data-only classes with decorated properties (class-validator DTOs, ORM entities) become symbols too, since that is where their validation rules live. Anonymous callbacks fold into their enclosing function. |
+| Link | `flowmap-core/src/resolve.rs` | Resolves call sites across files without a type checker (table below). |
+| Entry points | `flowmap-core/src/resolve.rs` | Express `app/router.<verb>('/path', ...handlers)`, mount prefixes from `app.use('/api/users', userRouter)`, router-level `router.use(mw)`, middleware factories like `validateBody(Schema)` (factory + schema), and wrappers like `asyncHandler(fn)` (the wrapped fn is the handler). A call only counts as a route when its receiver is an Express app or router (made by `express()`/`Router()`, typed `Router`/`Express`/`Application`, or imported from a file that makes one), or failing that has an inline `(req, res) =>` handler, or a router-like name (`app`, `router`, `…Router`) and a handler in your code. Test files never contribute routes. This keeps HTTP-client calls like `api.get('/users')` and routes registered in tests out of the flows. NestJS: `@Controller('users')` + `@Get(':id')` methods under `app.setGlobalPrefix(...)`; the chain is `@UseGuards`/`@UseInterceptors`/`@UsePipes` classes (their `canActivate`/`intercept`/`transform`), the project's own decorators (e.g. `@Authenticated()`), the `@Body()`/`@Query()`/`@Param()` DTOs, then the handler. |
+| Trace | `flowmap-core/src/resolve.rs` | DFS from each handler chain (depth ≤ 6, ≤ 60 steps). Infrastructure hubs (loggers, metrics, env, DB handles, constructors) are hidden; other widely shared code (e.g. permission checks) appears as a one-line leaf. Flow ids like `users.update`. |
+| Classify | `flowmap-core/src/classify.rs` | Layer from symbol name and path; concerns (`validation`, `auth`, `persistence`, `notification`, `crypto`, `errors`) from body text. |
+| Normalise | `flowmap-core/src/text.rs` | camelCase/path splitting, light stemming, synonym groups (`validation`≈`validator`≈`schema`, `cancel`≈`delete`, `401`→`auth`), applied identically to code and queries. |
+| Query | `flowmap-core/src/query.rs` | Hybrid score per symbol: IDF-weighted name/concern match + BM25 of the symbol's file (term counts stored in the index) + how many query words the body uses within that file. Max 2 edit points per file; flows ranked by the best symbols they contain. |
+| Store | `flowmap-core/src/build.rs` | `.flowmap/index.bin`: an 8-byte `FLOWMAP` header, the format version, then the [postcard](https://docs.rs/postcard)-encoded index. Query data (each symbol's concern and own-name terms, symbol and file document frequencies) is precomputed here, so a query only reads it. A missing, older or foreign file is rebuilt, never misread; writes go through a temp file and rename. |
+| Format | `flowmap-core/src/format.rs` | Top flow in full; lower flows collapsed to the entry chain plus the path to each ★. |
+| Navigate | `flowmap-core/src/navigate.rs` | Symbol lookup by id, qualified or bare name; reverse call graph for callers; `expand` and `who_uses` views. |
+| Serve | `flowmap-mcp/src/lib.rs` | MCP over stdio (JSON-RPC 2.0): `initialize`, `ping`, `tools/list`, `tools/call`; answers from the saved index, rebuilt when sources change. |
+| Hook | `flowmap-cli/src/hook.rs` | Claude Code `UserPromptSubmit` hook: ignores workflow/chat words, requires several matching words (or one rare word plus change intent like "fix"/"add"), then injects `find` output as `additionalContext`. |
+
+## Call resolution without a type checker
+
+| Pattern | Resolved via |
+|---|---|
+| `foo()` | top-level declarations, then imports → target file's exports (incl. `export default`, `export { a as b } from`, `export *`) |
+| `this.method()` | the enclosing class (and its `extends` chain) |
+| `this.users.register()` | field type from `constructor(private users: UsersService)`, `users: UsersService`, or `users = new UsersService()` |
+| `service.readMany()` | local `const service = new ItemsService(...)` or a typed parameter |
+| `userController.update` | module variable `= new UserController(...)` |
+| `Schema.parse` / `ns.fn()` | object-literal methods; `import * as ns` |
+| `getManager().init()`, `const m = getManager(); m.init()` | the callee's declared return type (`Promise<T>` unwrapped), or a lone `return new X(` in its body |
+| `new Url(x).isAbsolute()` | the constructed class |
+| closures using outer locals | each function also sees its enclosing functions' locals and inner functions |
+| `import … from 'src/services/x'`, `'@app/api/services/x'` | tsconfig `baseUrl`/`paths` aliases, learned from the imports themselves (a prefix used by ≥3 specifiers, most of which name an indexed file once swapped for `` or `src/`), so a tsconfig outside the indexed folder still works |
+
+Not handled yet: fully inferred types (no annotation, no `new`), generics, handlers stored in maps, CommonJS `require`.
+
+## Known limits / next steps
+
+- **Lexical ranking only** — no LLM yet; ambiguous queries can put a near miss first (e.g. `verifyEmail` for "email validation"). Next: a cached LLM summary per flow, optionally rerank the top ~10.
+- **Flows don't help ranking yet** — hit rates are similar on and off traced flows; their value today is the ordered chain in the output.
+- **Express and NestJS only** — next adapters: Fastify, Koa, Next.js route files, tRPC, queue consumers, cron. `router.route('/x').get()` chains, NestJS `RouterModule` prefixes and GraphQL resolvers aren't handled.
+- **Deep flows** — tracing can still wander into cross-cutting checks (e.g. license checks); stop at domain-layer boundaries.
+- **Full re-index on change** — fast enough today (~0.35 s); incremental indexing only if larger repos need it.
+- **Inherited methods** — `Class.method` for a method defined on a base class resolves to a candidate list, not the base method directly.
+- **Hook gating is heuristic** — tuned on Directus; may fire on repo-maintenance requests and skip terse prompts with only common words.
+- **Eval measures pointing, not agents** — the token model is a proxy; a real agent A/B (same task with/without flowmap) is the stronger test.

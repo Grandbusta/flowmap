@@ -1,0 +1,92 @@
+# Evaluation
+
+How well flowmap points at the code a real change touched, measured on real commit history, plus an agent A/B and a comparison with Graphify.
+
+## Method
+
+```bash
+git clone --filter=blob:none --sparse https://github.com/directus/directus.git eval/repos/directus
+git -C eval/repos/directus sparse-checkout set api
+./target/release/flowmap-eval --repo eval/repos/directus --sub api --ref be1c30679 --limit 60 [--skip 60] [--jobs 4] --out eval/results/run.json
+```
+
+Each commit becomes a case: its cleaned subject is the query; the parent-side lines it changed in non-test source files are the ground truth. For each case `flowmap-eval` exports the parent's source with `git archive` (your checkout is never touched), indexes it, runs every ranker, and compares against a BM25 whole-file baseline (≈ smart grep). `--ref` pins the history so case sets are reproducible. Commits touching more than 5 source files, dependency bumps, releases and refactors are skipped. 60 cases take ~25–45 s.
+
+## Results on Directus
+
+Directus `api/`, history pinned at `be1c30679`. Three windows of 60 qualifying commits: **dev** (newest; ranking tuned here), **held-out** (checked, not tuned on) and **test** (only scored once, at the end):
+
+| set | ranker | hit@1 | hit@5 | hit@10 | MRR | tokens to first hit* |
+|---|---|---|---|---|---|---|
+| dev | **flowmap · hybrid** | 43% | **80%** | 83% | **0.59** | **1,361** |
+| | BM25 whole files | 45% | 67% | 83% | 0.56 | 2,009 |
+| held-out | **flowmap · hybrid** | 37% | **72%** | **78%** | **0.53** | **1,734** |
+| | BM25 whole files | 38% | 63% | 68% | 0.51 | 3,293 |
+| test | **flowmap · hybrid** | **37%** | **70%** | **75%** | **0.50** | **1,782** |
+| | BM25 whole files | 30% | 58% | 70% | 0.45 | 3,414 |
+
+\* median over cases both systems reached within 10 reads; flowmap = its own output plus each pointed-at span read in order, BM25 = whole files read in order. Files are ranked in the order an agent would open them: edit points first, then further ranked symbols; flow steps (often generic middleware) last.
+
+On unseen commits flowmap puts a changed file in its top 5 **7–12 points more often** than BM25 and reaches it with **~half the tokens**, because it points at function-sized spans. What moved hit@5 from 68/67% (v0.2) to 72/70% on the unseen sets: no longer stop-listing language keywords, which also live inside identifiers (`ExportService`, `defaultValue`) and requests ("Directus exports"); and the open-order above. A migration-file penalty and rank fusion with BM25 helped on dev only and were dropped. Most remaining misses can't be matched lexically (dependency bumps, brand-new names, behaviour described in words the code doesn't use).
+
+## Results on codebases it was never tuned on
+
+The ranking was developed on Directus only. To check it generalises, the same eval ran on the newest 100 qualifying commits of three other open-source backends, with no changes to flowmap between runs:
+
+| codebase | framework | commits | hit@1 | hit@5 | hit@10 | MRR | tokens to first hit* |
+|---|---|---|---|---|---|---|---|
+| [Medplum](https://github.com/medplum/medplum) `packages/server` @ `3a84774bf` | Express | 100 | **58%** vs 45% | **78%** vs 72% | **87%** vs 84% | **0.68** vs 0.58 | **1,311** vs 5,697 |
+| [Immich](https://github.com/immich-app/immich) `server` @ `91d4ccc1a` | NestJS | 100 | **52%** vs 44% | **80%** vs 74% | **89%** vs 84% | **0.64** vs 0.58 | **1,242** vs 5,000 |
+| [Ghostfolio](https://github.com/ghostfolio/ghostfolio) `apps/api` @ `df7b8138` | NestJS | 100 | **47%** vs 38% | **74%** vs 69% | **83%** vs 78% | **0.60** vs 0.52 | **1,739** vs 5,980 |
+
+Each cell is flowmap · hybrid vs the BM25 whole-file baseline. \* Same measure as above.
+
+On all three, flowmap is ahead at every cutoff and reaches the changed file with **3–4× fewer tokens** (a larger gap than on Directus, where files are smaller). Reproduce, e.g.:
+
+```bash
+git clone --filter=blob:none --sparse https://github.com/immich-app/immich.git eval/repos/immich
+git -C eval/repos/immich sparse-checkout set server
+./target/release/flowmap-eval --repo eval/repos/immich --sub server --ref 91d4ccc1a --limit 100 --jobs 4
+```
+
+## With a real agent
+
+`scripts/agent_ab.py` runs headless Claude Code (Sonnet) on real commits in three arms — no flowmap, MCP tools only, MCP + hook — each in an isolated copy of the parent commit with a fresh git history, only flowmap's MCP server, an explicit tool allowlist and a per-run budget. `scripts/ab_report.py` compares arms per commit (paired) with bootstrap 95% intervals.
+
+30 held-out Directus commits × 3 arms × 2 repeats (180 runs, $21), changes vs no flowmap on the same commit:
+
+| | MCP only | MCP + hook |
+|---|---|---|
+| **flowmap's top 5 had a changed file (20 commits)** | | |
+| cost per task | +1% [−7, +9] | **−8% [−16, −1]** |
+| tokens before the first edit | −4% [−18, +10] | **−34% [−46, −23]** |
+| tool calls | −2% [−14, +12] | **−23% [−35, −10]** |
+| right file edited | −2 pts | +10 pts [0, +25] |
+| **it did not (10 commits)** | | |
+| cost per task | +4% | +2% |
+| right file edited | 0 pts | −20 pts [−50, 0] |
+
+Follow-up with the hedged hook wording (20 of those commits × 2 runs, $4): on right-pointer commits it kept the savings (tokens before first edit −35% [−50, −21], tool calls −27% [−41, −13], cost −6% [−15, +1]); on wrong-pointer commits the quality loss halved to −10 pts [−30, 0] and tool calls fell 20%. The remaining loss is one commit where the agent checked the pointer and still chose it, making a plausible fix in a different file from the real one.
+
+Takeaways: the hook pays off when retrieval is right, so retrieval quality is the main lever; most of a run's cost is the fixed context re-read each turn, so cost falls less than exploration; one codebase, one model, small n.
+
+## Benchmark: flowmap vs Graphify
+
+[Graphify](https://github.com/Graphify-Labs/graphify) builds a knowledge graph of a codebase for agents. `scripts/compare_graphify.py` puts both tools through the same test: for each of the 120 held-out + test Directus commits it exports the parent's `api/src`, indexes it with each tool (Graphify 0.9.124: `graphify update .`, code-only, no LLM; flowmap: `flowmap index`), asks each the commit subject (`graphify query` / `flowmap find`) and scores what an agent would read: does the answer name a file the commit changed, and how early.
+
+| 120 unseen commits | Graphify 0.9.124 | flowmap |
+|---|---|---|
+| changed file anywhere in the answer | 65% | **76%** |
+| … as the 1st file | 14% | **37%** |
+| … within the first 5 files | 38% | **70%** |
+| answer size (median tokens) | 1,624 | **927** |
+| index time (median, whole process) | 12.3 s | **0.30 s** |
+| query time (median, whole process) | 582 ms | **33 ms** |
+| index peak memory | 217 MB | **91 MB** |
+| index on disk | 7.7 MB | **4.4 MB** |
+
+```bash
+python3 scripts/compare_graphify.py eval/results/rank-final-holdout.json eval/results/rank-final-test.json
+```
+
+Caveats: one codebase; Graphify with its defaults and no LLM backend; Graphify's graph also answers broader questions ("how does auth work?") that this test doesn't score. Graphify's own headline numbers (tens of × fewer tokens) compare its answer with reading the *whole* corpus; against an agent that searches, an [independent agent A/B](https://github.com/Graphify-Labs/graphify/issues/5640) measured more total tokens, not fewer.
