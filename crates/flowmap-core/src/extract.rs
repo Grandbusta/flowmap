@@ -44,7 +44,7 @@ pub enum ArgDesc {
     Call(Callee, Vec<ArgDesc>),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Registration {
     pub receiver: String,
     pub verb: String,
@@ -146,6 +146,12 @@ pub struct FileFacts {
     pub registrations: Vec<Registration>,
     pub nest_controllers: Vec<NestController>,
     pub nest_routes: Vec<NestRoute>,
+    /// Functions (local node index) that register a route on a non-literal path:
+    /// `router.get(name, ...)`, `router[verb](name, ...)`. Value: the literal verb, or "".
+    pub route_helpers: HashMap<usize, String>,
+    /// Calls that may go through such a helper: `setupApiRoute(router, 'put', '/x', [mw], handler)`.
+    /// `verb` holds a verb-looking string argument, or "".
+    pub helper_calls: Vec<(Callee, Registration)>,
     /// `app.setGlobalPrefix('api')`
     pub global_prefix: Option<String>,
     /// Names bound to an Express app or router: `express()`, `Router()`, `express.Router()`,
@@ -766,6 +772,18 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
             }
             return;
         }
+        // const { setupApiRoute } = routeHelpers, where routeHelpers = require('./helpers')
+        if let (BindingPatternKind::ObjectPattern(o), Some(Expression::Identifier(src_var))) = (&it.id.kind, it.init.as_ref().map(|e| e.get_inner_expression())) {
+            if let Some(Import::Cjs(src) | Import::Default(src)) = self.f.imports.get(src_var.name.as_str()) {
+                let src = src.clone();
+                for p in &o.properties {
+                    if let (Some(key), BindingPatternKind::BindingIdentifier(local)) = (p.key.static_name(), &p.value.kind) {
+                        self.f.imports.insert(local.name.to_string(), Import::Named(src.clone(), key.to_string()));
+                    }
+                }
+                return;
+            }
+        }
         let BindingPatternKind::BindingIdentifier(id) = &it.id.kind else {
             walk::walk_variable_declarator(self, it);
             return;
@@ -825,6 +843,14 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
                 self.names.insert(init.span().start, (name.clone(), "function", it.span));
             }
             Some(Expression::ObjectExpression(obj)) => {
+                // { profile: require('./profile') }: `name.profile` is that module
+                for p in &obj.properties {
+                    if let ObjectPropertyKind::ObjectProperty(p) = p {
+                        if let (Some(k), Some(src)) = (p.key.static_name(), require_src(&p.value)) {
+                            self.f.imports.insert(format!("{name}.{k}"), Import::Cjs(src));
+                        }
+                    }
+                }
                 let fn_props: Vec<(String, u32, Span)> = obj
                     .properties
                     .iter()
@@ -958,6 +984,47 @@ impl<'a, 's> Visit<'a> for Ex<'s> {
                     if let Some(c) = to_callee(e) {
                         self.push_call(c);
                     }
+                }
+            }
+        }
+
+        // A route helper: inside a function, `recv.get(name, ...)` / `recv[verb](name, ...)` with a
+        // path that isn't a literal.
+        if let Some(&top) = self.fn_stack.last() {
+            let (recv, verb) = match it.callee.get_inner_expression() {
+                Expression::StaticMemberExpression(m) if REGISTRARS.contains(&m.property.name.as_str()) && m.property.name != "use" => (Some(&m.object), m.property.name.to_string()),
+                Expression::ComputedMemberExpression(m) if !matches!(m.expression.get_inner_expression(), Expression::StringLiteral(_) | Expression::NumericLiteral(_)) => (Some(&m.object), String::new()),
+                _ => (None, String::new()),
+            };
+            let first = it.arguments.first().and_then(|a| a.as_expression()).map(|e| e.get_inner_expression());
+            let dynamic_path = matches!(first, Some(Expression::Identifier(_) | Expression::TemplateLiteral(_))) && first.and_then(string_value).is_none();
+            if let (Some(r), true, true) = (recv, dynamic_path, it.arguments.len() >= 2) {
+                if matches!(r.get_inner_expression(), Expression::Identifier(_)) {
+                    let outer = self.fn_stack.first().copied().unwrap_or(top);
+                    for n in [top, outer] {
+                        let e = self.f.route_helpers.entry(n).or_insert_with(|| verb.clone());
+                        if *e != verb {
+                            e.clear();
+                        }
+                    }
+                }
+            }
+        }
+
+        // Maybe a call to a route helper: `setupPageRoute(app, '/login', [mw], controllers.login)`.
+        // Kept only if the callee turns out to be one (checked when linking).
+        if let (Some(callee), Some(Expression::Identifier(recv))) = (to_callee(&it.callee), it.arguments.first().and_then(|a| a.as_expression()).map(|e| e.get_inner_expression())) {
+            let exprs: Vec<&Expression> = it.arguments.iter().filter_map(|a| a.as_expression()).collect();
+            if let Some(pi) = exprs.iter().take(4).position(|e| string_value(e.get_inner_expression()).is_some_and(|p| p.starts_with('/'))) {
+                let path = string_value(exprs[pi].get_inner_expression());
+                let verb = exprs[..pi].iter().filter_map(|e| string_value(e.get_inner_expression())).find(|v| REGISTRARS.contains(&v.to_lowercase().as_str())).map(|v| v.to_lowercase()).unwrap_or_default();
+                let label = format!("{} {}", if verb.is_empty() { "GET" } else { &verb }, path.clone().unwrap_or_default()).to_uppercase();
+                let rest = &exprs[pi + 1..];
+                if !rest.is_empty() {
+                    let req_res_inline = rest.iter().any(|e| has_req_res(e));
+                    let args = rest.iter().flat_map(|e| self.arg_desc(e, &label, 0)).collect();
+                    let line = self.line(it.span.start);
+                    self.f.helper_calls.push((callee, Registration { receiver: recv.name.to_string(), verb, path, args, pos: it.span.start, line, req_res_inline }));
                 }
             }
         }

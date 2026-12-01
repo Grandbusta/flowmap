@@ -27,6 +27,8 @@ pub struct Linker<'f> {
     call_depth: u8,
     /// Learned non-relative import prefixes (tsconfig `paths`/`baseUrl`): prefix -> replacement.
     aliases: Vec<(String, String)>,
+    /// Cache for `module_named`.
+    by_name: HashMap<String, Option<usize>>,
 }
 
 const EXTS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
@@ -54,7 +56,7 @@ impl<'f> Linker<'f> {
             total += f.nodes.len();
         }
         let by_path = files.iter().enumerate().map(|(i, f)| (f.rel.clone(), i)).collect();
-        let mut lk = Linker { files, by_path, offsets, names: vec![], name_ids: HashMap::new(), call_depth: 0, aliases: vec![] };
+        let mut lk = Linker { files, by_path, offsets, names: vec![], name_ids: HashMap::new(), call_depth: 0, aliases: vec![], by_name: HashMap::new() };
         lk.aliases = lk.learn_aliases();
         lk
     }
@@ -200,15 +202,9 @@ impl<'f> Linker<'f> {
                 self.resolve_export(t, "default", depth + 1)
             }
             Some(Import::Cjs(src)) => {
-                // module.exports = X -> X; otherwise the module's named exports
                 let src = src.clone();
                 let t = self.resolve_module(file, &src)?;
-                let tf = &self.files[t];
-                if tf.exports.contains_key("default") || tf.reexports.iter().any(|r| r.0 == "default") {
-                    self.resolve_export(t, "default", depth + 1)
-                } else {
-                    Some(Sym::Namespace(t))
-                }
+                self.cjs_module(t, depth + 1)
             }
             Some(Import::Namespace(src)) => {
                 let src = src.clone();
@@ -268,10 +264,51 @@ impl<'f> Linker<'f> {
         }
     }
 
+    /// What `require(t)` evaluates to: `module.exports = X` -> X, otherwise the module's exports.
+    fn cjs_module(&mut self, t: usize, depth: u8) -> Option<Sym> {
+        let tf = &self.files[t];
+        if tf.exports.contains_key("default") || tf.reexports.iter().any(|r| r.0 == "default") {
+            self.resolve_export(t, "default", depth)
+        } else {
+            Some(Sym::Namespace(t))
+        }
+    }
+
+    /// Modules handed around as parameters (`function (app, middleware, controllers)`): when a
+    /// name resolves to nothing else, the one module named after it (`controllers/index.js`,
+    /// `controllers.js`), if exactly one.
+    fn module_named(&mut self, name: &str) -> Option<Sym> {
+        if let Some(&hit) = self.by_name.get(name) {
+            return hit.and_then(|t| self.cjs_module(t, 0));
+        }
+        static R: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+        let re = R.get_or_init(|| Regex::new(r"(?:^|/)([A-Za-z_$][\w$-]*)(?:/index)?\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$").unwrap());
+        let hits: Vec<usize> = self
+            .files
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| !crate::query::is_test_file(&f.rel) && re.captures(&f.rel).is_some_and(|c| &c[1] == name))
+            .map(|(i, _)| i)
+            .collect();
+        let hit = (hits.len() == 1).then(|| hits[0]);
+        self.by_name.insert(name.to_string(), hit);
+        hit.and_then(|t| self.cjs_module(t, 0))
+    }
+
     /// `a.b` where `a` is a module: its export `b` (`api.users` with `users: require('./users')`).
     fn member_sym(&mut self, s: Sym, p: &str) -> Option<Sym> {
         match s {
             Sym::Namespace(t) => self.resolve_export(t, p, 0),
+            // const accounts = { profile: require('./profile') } (a plain or a function-holding object)
+            Sym::Var(f, v) => {
+                let key = format!("{}.{p}", self.names[v]);
+                self.resolve_local(f, &key, 1)
+            }
+            Sym::Node(g) => {
+                let (f, l) = self.locate(g);
+                let key = format!("{}.{p}", self.files[f].nodes[l].name);
+                self.resolve_local(f, &key, 1)
+            }
             _ => None,
         }
     }
@@ -352,7 +389,10 @@ impl<'f> Linker<'f> {
                 if local_types.contains_key(root) || init_calls.contains_key(root) {
                     return None;
                 }
-                let mut sym = self.resolve_local(file, root, 0)?;
+                let mut sym = match self.resolve_local(file, root, 0) {
+                    Some(s) => s,
+                    None => self.module_named(root)?,
+                };
                 for p in mids {
                     sym = self.member_sym(sym, p)?;
                 }
@@ -367,7 +407,10 @@ impl<'f> Linker<'f> {
                     let s = self.call_type(file, ctx, ic)?;
                     return self.method_of(s, m);
                 }
-                let s = self.resolve_local(file, o, 0)?;
+                let s = match self.resolve_local(file, o, 0) {
+                    Some(s) => s,
+                    None => self.module_named(o)?,
+                };
                 self.method_of(s, m)
             }
         }
@@ -744,9 +787,30 @@ fn express_routes(files: &[FileFacts], lk: &mut Linker, kinds: &[&str]) -> Vec<R
     let mut router_mw: HashMap<(usize, usize), Vec<(usize, u32, Vec<ChainItem>)>> = HashMap::new();
     let mut regs = vec![];
 
+    // Route helpers (functions that register a route on a non-literal path), by global id.
+    let mut helpers: HashMap<usize, String> = HashMap::new();
+    for (fi, f) in files.iter().enumerate() {
+        for (&l, verb) in &f.route_helpers {
+            helpers.insert(lk.gid(fi, l), verb.clone());
+        }
+    }
+    // Calls to them become registrations: the verb from the call, else the helper's own, else GET.
+    let mut via_helpers: Vec<Vec<crate::extract::Registration>> = vec![vec![]; files.len()];
+    for (fi, f) in files.iter().enumerate() {
+        for (callee, r) in &f.helper_calls {
+            let Some(own) = lk.resolve_callee(fi, None, callee).and_then(|g| helpers.get(&g)) else { continue };
+            let mut r = r.clone();
+            if r.verb.is_empty() {
+                r.verb = if own.is_empty() { "get".into() } else { own.clone() };
+            }
+            r.req_res_inline = true; // the helper itself shows these are routes
+            via_helpers[fi].push(r);
+        }
+    }
+
     // Tests register throwaway routes and call `request.get('/x')`: never entry points.
     for (fi, f) in files.iter().enumerate().filter(|(_, f)| !crate::query::is_test_file(&f.rel)) {
-        for r in &f.registrations {
+        for r in f.registrations.iter().chain(&via_helpers[fi]) {
             let resolved = lk.resolve_var(fi, &Callee::Ident(r.receiver.clone()));
             let key = resolved.or_else(|| Some((fi, lk.intern(&format!("{}::{}", f.rel, r.receiver)))));
             if r.verb == "use" {

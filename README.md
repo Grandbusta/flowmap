@@ -82,11 +82,11 @@ Symbols can be ids from `find`, qualified names (`UserService.updateProfile`) or
 
 ## What it understands
 
-- **Express:** `app.get('/path', ...handlers)` on apps and routers, routers mounted with `app.use('/prefix', router)`, router-level middleware, wrappers such as `asyncHandler(fn)` and `validateBody(Schema)`. HTTP-client calls and routes registered in tests are ignored.
+- **Express:** `app.get('/path', ...handlers)` on apps and routers, routers mounted with `app.use('/prefix', router)`, router-level middleware, wrappers such as `asyncHandler(fn)` and `validateBody(Schema)`. Routes registered through your own helpers (`setupApiRoute(router, 'put', '/x', [mw], handler)`) count too. HTTP-client calls and routes registered in tests are ignored.
 - **NestJS:** `@Controller` and `@Get`/`@Post`/… routes, `setGlobalPrefix`, guards, interceptors and pipes, your own decorators, `@Body()`/`@Query()` DTOs, and constructor injection.
 - **TypeScript and JavaScript**, both ES modules and CommonJS (`require`, `module.exports`, `exports.x`), including tsconfig path aliases such as `src/...` and `@app/...`.
 
-flowmap doesn't handle Fastify, Koa, Next.js routes, or GraphQL resolvers yet, nor route helpers a project defines itself (e.g. `setupApiRoute(router, 'get', '/x', ...)`). Non-route code is still indexed and searchable; it just isn't part of a flow. See [known limits](docs/how-it-works.md#known-limits--next-steps).
+flowmap doesn't handle Fastify, Koa, Next.js routes, or GraphQL resolvers yet. Non-route code is still indexed and searchable; it just isn't part of a flow. See [known limits](docs/how-it-works.md#known-limits--next-steps).
 
 ## How it compares
 

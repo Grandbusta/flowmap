@@ -42,7 +42,7 @@ The ranking was developed on Directus only. To check it generalises, the same ev
 
 Each cell is flowmap · hybrid vs the BM25 whole-file baseline. \* Same measure as above.
 
-On all four, flowmap is ahead at every cutoff and reaches the changed file with **3–5× fewer tokens** (a larger gap than on Directus, where files are smaller). NodeBB is plain CommonJS JavaScript. Before `require`/`module.exports` support, flowmap linked 1,263 of its call sites and only 3 of the 100 changes lay on a traced flow; with it, 5,943 links and 35 on a flow, which moved hit@1 from 36% to 42%, hit@5 from 67% to 71% and MRR from 0.48 to 0.55, with no change on the ES-module codebases. Reproduce, e.g.:
+On all four, flowmap is ahead at every cutoff and reaches the changed file with **3–5× fewer tokens** (a larger gap than on Directus, where files are smaller). NodeBB is plain CommonJS JavaScript. Before `require`/`module.exports` support, flowmap linked 1,263 of its call sites and only 3 of the 100 changes lay on a traced flow; with it, 5,943 links and 35 on a flow, which moved hit@1 from 36% to 42%, hit@5 from 67% to 71% and MRR from 0.48 to 0.55, with no change on the ES-module codebases. Recognising NodeBB's own route helpers (`setupApiRoute(router, 'put', '/x', ...)`) then took it from 69 to 317 flows and the changes lying on a traced flow from 35 to 75 of 100; hit rates stayed the same, since ranking scores every symbol whether or not it is on a flow. What it adds is the route → middleware → controller → model chain in the answer for most tasks. Reproduce, e.g.:
 
 ```bash
 git clone --filter=blob:none --sparse https://github.com/immich-app/immich.git eval/repos/immich
