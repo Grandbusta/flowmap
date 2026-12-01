@@ -1,4 +1,5 @@
-//! The on-disk index format (FeatureIndex v2). Field names are camelCase in JSON.
+//! The index model. On disk it is postcard-encoded behind a small header (see
+//! `build::save_index`); `flowmap export` prints it as JSON with camelCase fields.
 //!
 //! Maps are `BTreeMap` so the written index (and every ranking tie-break that
 //! iterates it) is deterministic.
@@ -6,7 +7,8 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const INDEX_VERSION: u32 = 2;
+/// Bumped whenever the model changes shape: older index files are rebuilt, never misread.
+pub const INDEX_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,6 +34,15 @@ pub struct CodeNode {
     pub body_terms: Vec<String>,
     /// Flow ids this node appears in.
     pub flows: Vec<String>,
+    /// Precomputed for queries (see `query::prepare`): normalised terms of
+    /// `concerns`, of the symbol's own (last) name segment, and whether it lives
+    /// in a test file. Empty/false in indexes written before they existed.
+    #[serde(default)]
+    pub concern_terms: Vec<String>,
+    #[serde(default)]
+    pub own_terms: Vec<String>,
+    #[serde(default)]
+    pub test_file: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -72,4 +83,19 @@ pub struct FeatureIndex {
     pub flows: Vec<Flow>,
     #[serde(default)]
     pub files: BTreeMap<String, FileTerms>,
+    /// Corpus statistics the ranking needs, computed once at index time.
+    #[serde(default)]
+    pub stats: Option<IndexStats>,
+}
+
+/// Document frequencies, precomputed so a query doesn't rescan every symbol and file.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexStats {
+    /// term -> number of symbols whose name or concern terms contain it.
+    pub name_df: BTreeMap<String, u32>,
+    /// term -> number of files containing it (BM25).
+    pub file_df: BTreeMap<String, u32>,
+    /// Mean file length in terms (BM25).
+    pub file_avg_len: f64,
 }

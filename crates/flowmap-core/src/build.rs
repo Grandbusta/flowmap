@@ -12,7 +12,27 @@ use walkdir::WalkDir;
 pub const INDEX_DIR: &str = ".flowmap";
 
 pub fn index_path(root: &Path) -> PathBuf {
-    root.join(INDEX_DIR).join("index.json")
+    root.join(INDEX_DIR).join("index.bin")
+}
+
+/// File header: 8 magic bytes, then the little-endian `INDEX_VERSION`.
+const MAGIC: &[u8; 8] = b"FLOWMAP\0";
+
+pub fn encode_index(index: &FeatureIndex) -> Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(4 << 20);
+    out.extend_from_slice(MAGIC);
+    out.extend_from_slice(&INDEX_VERSION.to_le_bytes());
+    Ok(postcard::to_extend(index, out)?)
+}
+
+/// `None` for anything that isn't a current-version flowmap index.
+pub fn decode_index(bytes: &[u8]) -> Option<FeatureIndex> {
+    let body = bytes.strip_prefix(MAGIC)?;
+    let (version, payload) = body.split_first_chunk::<4>()?;
+    if u32::from_le_bytes(*version) != INDEX_VERSION {
+        return None;
+    }
+    postcard::from_bytes::<FeatureIndex>(payload).ok().filter(|ix| ix.version == INDEX_VERSION)
 }
 
 /// Source files under `dir`, skipping node_modules, dist, dot-dirs and .d.ts.
@@ -97,27 +117,30 @@ pub fn build_index(root: &Path) -> Result<(FeatureIndex, BuildStats)> {
         unresolved: built.unresolved,
         parse_errors: facts.iter().map(|f| f.parse_errors).sum(),
     };
-    Ok((built.index, stats))
+    let mut index = built.index;
+    crate::query::prepare(&mut index);
+    Ok((index, stats))
 }
 
 pub fn save_index(root: &Path, index: &FeatureIndex) -> Result<PathBuf> {
     let file = index_path(root);
     std::fs::create_dir_all(file.parent().unwrap())?;
-    std::fs::write(&file, serde_json::to_vec(index)?)?;
+    // Write then rename, so a concurrent reader (hook, MCP server) never sees a half-written file.
+    let tmp = file.with_extension(format!("bin.tmp{}", std::process::id()));
+    std::fs::write(&tmp, encode_index(index)?)?;
+    std::fs::rename(&tmp, &file)?;
+    // Drop the JSON index written by earlier versions.
+    let _ = std::fs::remove_file(root.join(INDEX_DIR).join("index.json"));
     Ok(file)
 }
 
-/// Load a saved index; `None` if missing or from an older format (caller rebuilds).
+/// Load a saved index; `None` if missing or from another format version (caller rebuilds).
 pub fn load_index(root: &Path) -> Result<Option<FeatureIndex>> {
     let file = index_path(root);
     if !file.exists() {
         return Ok(None);
     }
-    let bytes = std::fs::read(&file)?;
-    match serde_json::from_slice::<FeatureIndex>(&bytes) {
-        Ok(ix) if ix.version == INDEX_VERSION => Ok(Some(ix)),
-        _ => Ok(None),
-    }
+    Ok(decode_index(&std::fs::read(&file)?))
 }
 
 /// Load the saved index if it is newer than every indexed source file;
@@ -136,4 +159,45 @@ pub fn get_index(root: &Path) -> Result<FeatureIndex> {
     let (ix, _) = build_index(root)?;
     save_index(root, &ix)?;
     Ok(ix)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture_root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/express-app")
+    }
+
+    #[test]
+    fn index_file_round_trips_and_rejects_foreign_bytes() {
+        let (ix, _) = build_index(&fixture_root()).unwrap();
+        let bytes = encode_index(&ix).unwrap();
+        assert!(bytes.starts_with(b"FLOWMAP\0"));
+        let back = decode_index(&bytes).expect("round trip");
+        assert_eq!(serde_json::to_value(&back).unwrap(), serde_json::to_value(&ix).unwrap());
+
+        let mut wrong_version = bytes.clone();
+        wrong_version[8..12].copy_from_slice(&(INDEX_VERSION + 1).to_le_bytes());
+        assert!(decode_index(&wrong_version).is_none(), "other versions are rebuilt, not misread");
+        assert!(decode_index(&bytes[..bytes.len() / 2]).is_none(), "truncated file");
+        assert!(decode_index(b"{\"version\":2}").is_none(), "old JSON index");
+        assert!(decode_index(b"").is_none());
+    }
+
+    #[test]
+    fn stale_json_index_is_replaced() {
+        let root = std::env::temp_dir().join(format!("flowmap-build-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("src/a.ts"), "export function hello() { return 1 }").unwrap();
+        std::fs::create_dir_all(root.join(INDEX_DIR)).unwrap();
+        std::fs::write(root.join(INDEX_DIR).join("index.json"), "{}").unwrap();
+
+        let ix = get_index(&root).unwrap();
+        assert!(ix.nodes.keys().any(|k| k.ends_with("#hello")));
+        assert!(index_path(&root).exists() && !root.join(INDEX_DIR).join("index.json").exists());
+        assert!(load_index(&root).unwrap().is_some_and(|l| l.stats.is_some()), "saved index is prepared");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

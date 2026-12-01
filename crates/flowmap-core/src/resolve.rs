@@ -508,6 +508,9 @@ pub fn build(files: &[FileFacts], texts: &[String], root: &str) -> Built {
                 name_terms: n.name_terms.clone(),
                 body_terms: n.body_terms.clone(),
                 flows: std::mem::take(&mut node_flows[g]),
+                concern_terms: vec![],
+                own_terms: vec![],
+                test_file: false,
             },
         );
     }
@@ -521,7 +524,7 @@ pub fn build(files: &[FileFacts], texts: &[String], root: &str) -> Built {
         .collect();
 
     Built {
-        index: FeatureIndex { version: INDEX_VERSION, root: root.to_string(), generated_at: now_iso(), nodes, flows, files: out_files },
+        index: FeatureIndex { version: INDEX_VERSION, root: root.to_string(), generated_at: now_iso(), nodes, flows, files: out_files, stats: None },
         edges,
         unresolved,
     }

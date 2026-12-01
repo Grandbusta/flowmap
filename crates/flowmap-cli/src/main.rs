@@ -14,7 +14,8 @@ use std::time::Instant;
 
 const USAGE: &str = "flowmap — map feature flows so agents read only what a task needs
 
-  flowmap index [--root DIR]                 build DIR/.flowmap/index.json
+  flowmap index [--root DIR]                 build DIR/.flowmap/index.bin
+  flowmap export [--root DIR] [--pretty]     print the index as JSON (for jq, diffing, other tools)
   flowmap flows [--root DIR]                 list every flow (cheapest overview)
   flowmap find \"<task>\" [--root DIR] [--json] [--top N] [--ranker NAME]
                                         where to start for a task
@@ -41,10 +42,11 @@ struct Args {
     code: bool,
     root_set: bool,
     print_config: bool,
+    pretty: bool,
 }
 
 fn parse_args() -> Result<Args> {
-    let mut a = Args { positional: vec![], root: PathBuf::from("."), json: false, top: None, ranker: "hybrid".into(), depth: 2, code: true, root_set: false, print_config: false };
+    let mut a = Args { positional: vec![], root: PathBuf::from("."), json: false, top: None, ranker: "hybrid".into(), depth: 2, code: true, root_set: false, print_config: false, pretty: false };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -53,6 +55,7 @@ fn parse_args() -> Result<Args> {
                 a.root_set = true;
             }
             "--print-config" => a.print_config = true,
+            "--pretty" => a.pretty = true,
             "--json" => a.json = true,
             "--top" => a.top = it.next().and_then(|v| v.parse().ok()),
             "--ranker" => a.ranker = it.next().unwrap_or_default(),
@@ -91,6 +94,16 @@ fn main() -> Result<()> {
             );
         }
         "flows" => println!("{}", format_flow_list(&get_index(&a.root)?)),
+        "export" => {
+            let index = get_index(&a.root)?;
+            let mut json = if a.pretty { serde_json::to_vec_pretty(&index)? } else { serde_json::to_vec(&index)? };
+            json.push(b'\n');
+            // `flowmap export | head` closes the pipe early: that's not an error.
+            match std::io::Write::write_all(&mut std::io::stdout().lock(), &json) {
+                Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
+                other => other?,
+            }
+        }
         "find" => {
             let query = rest.join(" ");
             if query.is_empty() {

@@ -16,12 +16,17 @@ pub fn file_terms(text: &str) -> FileTerms {
 
 /// Score every document with a positive match. Keys are document ids (file paths).
 pub fn bm25(docs: &BTreeMap<String, FileTerms>, query_terms: &[String]) -> HashMap<String, f64> {
+    let avg_len = docs.values().map(|d| d.len as f64).sum::<f64>() / (docs.len() as f64).max(1.0);
+    bm25_with(docs, query_terms, |t| docs.values().filter(|d| d.tf.contains_key(t)).count() as f64, avg_len)
+}
+
+/// BM25 with document frequencies and mean length supplied (precomputed at index time).
+pub fn bm25_with(docs: &BTreeMap<String, FileTerms>, query_terms: &[String], df: impl Fn(&str) -> f64, avg_len: f64) -> HashMap<String, f64> {
     let n = docs.len() as f64;
-    let avg_len = docs.values().map(|d| d.len as f64).sum::<f64>() / n.max(1.0);
     let idf: Vec<f64> = query_terms
         .iter()
         .map(|t| {
-            let df = docs.values().filter(|d| d.tf.contains_key(t)).count() as f64;
+            let df = df(t);
             (1.0 + (n - df + 0.5) / (df + 0.5)).ln()
         })
         .collect();

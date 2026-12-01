@@ -120,3 +120,48 @@ fn external() {
     let queries = std::env::var("FLOWMAP_GOLDEN_QUERIES").ok();
     check(Path::new(&index), Path::new(&golden), queries.as_deref().map(Path::new));
 }
+
+/// Precomputed query data (`prepare`) must not change a single ranking or score.
+fn prepared_equals_unprepared(index_path: &Path, queries: &[String]) {
+    let raw: FeatureIndex = serde_json::from_slice(&std::fs::read(index_path).unwrap()).unwrap();
+    let mut raw = raw;
+    raw.stats = None;
+    for n in raw.nodes.values_mut() {
+        n.concern_terms.clear();
+        n.own_terms.clear();
+        n.test_file = false;
+    }
+    let mut prepared = raw.clone();
+    flowmap_core::query::prepare(&mut prepared);
+    assert!(prepared.stats.is_some());
+    for query in queries {
+        for (ranker, _) in RANKERS {
+            let opts = QueryOptions { ranker, ..Default::default() };
+            let (a, b) = (run_query(&raw, query, opts), run_query(&prepared, query, opts));
+            let key = |r: &flowmap_core::query::QueryResult| {
+                (
+                    r.ranked.iter().map(|s| (s.node.id.clone(), s.score.to_bits())).collect::<Vec<_>>(),
+                    r.flows.iter().map(|f| (f.flow.id.clone(), f.score.to_bits())).collect::<Vec<_>>(),
+                    r.hotspots.iter().map(|h| h.node.id.clone()).collect::<Vec<_>>(),
+                )
+            };
+            assert!(key(&a) == key(&b), "[{ranker}] {query:?}: prepared index ranks differently");
+            assert_eq!(format_query(&raw, &a), format_query(&prepared, &b));
+        }
+    }
+}
+
+#[test]
+fn fixture_prepared_equals_unprepared() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
+    let queries: Vec<String> = std::fs::read_to_string(dir.join("fixture.queries.txt")).unwrap().lines().filter(|l| !l.trim().is_empty()).map(String::from).collect();
+    prepared_equals_unprepared(&dir.join("fixture.index.json"), &queries);
+}
+
+#[test]
+#[ignore = "needs FLOWMAP_GOLDEN_INDEX and FLOWMAP_GOLDEN_QUERIES"]
+fn external_prepared_equals_unprepared() {
+    let index = std::env::var("FLOWMAP_GOLDEN_INDEX").expect("FLOWMAP_GOLDEN_INDEX");
+    let queries: Vec<String> = std::fs::read_to_string(std::env::var("FLOWMAP_GOLDEN_QUERIES").expect("FLOWMAP_GOLDEN_QUERIES")).unwrap().lines().filter(|l| !l.trim().is_empty()).map(String::from).collect();
+    prepared_equals_unprepared(Path::new(&index), &queries);
+}

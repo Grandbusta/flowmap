@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/Grandbusta/flowmap/main/install.sh 
 
 ```bash
 cd your-project
-flowmap index        # writes .flowmap/index.json (~0.35 s for 1,300 files)
+flowmap index        # writes .flowmap/index.bin (~0.35 s for 1,300 files)
 ```
 
 Add `.flowmap/` to your `.gitignore`.
@@ -98,7 +98,8 @@ On Directus (1,300 files): it fired on 92% of 120 real commit messages, and in ~
 You don't need these for day-to-day use; they show exactly what the agent sees, and suit scripts and agents without MCP.
 
 ```bash
-flowmap index                        # build .flowmap/index.json for the current folder
+flowmap index                        # build .flowmap/index.bin for the current folder
+flowmap export [--pretty]            # the index as JSON (jq, diffing, other tools)
 flowmap find "<task>" [--json] [--top N] [--ranker names|hybrid|hybrid-file]
 flowmap expand UserService.updateProfile [--no-code]
 flowmap who-uses isValidEmail [--depth N]
@@ -119,6 +120,7 @@ crates/
   flowmap-cli/    the `flowmap` binary
   flowmap-mcp/    MCP server behind `flowmap mcp`
   flowmap-eval/   `flowmap-eval`: git-history replay evaluation
+  flowmap-bench/  storage-format benchmark (not in the default build: `cargo run -p flowmap-bench`)
 fixtures/express-app/   small Express + TS app used by tests and demos
 eval/                   cloned repos and results (git-ignored)
 ```
@@ -134,6 +136,7 @@ eval/                   cloned repos and results (git-ignored)
 | Classify | `flowmap-core/src/classify.rs` | Layer from symbol name and path; concerns (`validation`, `auth`, `persistence`, `notification`, `crypto`, `errors`) from body text. |
 | Normalise | `flowmap-core/src/text.rs` | camelCase/path splitting, light stemming, synonym groups (`validation`≈`validator`≈`schema`, `cancel`≈`delete`, `401`→`auth`), applied identically to code and queries. |
 | Query | `flowmap-core/src/query.rs` | Hybrid score per symbol: IDF-weighted name/concern match + BM25 of the symbol's file (term counts stored in the index) + how many query words the body uses within that file. Max 2 edit points per file; flows ranked by the best symbols they contain. |
+| Store | `flowmap-core/src/build.rs` | `.flowmap/index.bin`: an 8-byte `FLOWMAP` header, the format version, then the [postcard](https://docs.rs/postcard)-encoded index. Query data (each symbol's concern and own-name terms, symbol and file document frequencies) is precomputed here, so a query only reads it. A missing, older or foreign file is rebuilt, never misread; writes go through a temp file and rename. |
 | Format | `flowmap-core/src/format.rs` | Top flow in full; lower flows collapsed to the entry chain plus the path to each ★. |
 | Navigate | `flowmap-core/src/navigate.rs` | Symbol lookup by id, qualified or bare name; reverse call graph for callers; `expand` and `who_uses` views. |
 | Serve | `flowmap-mcp/src/lib.rs` | MCP over stdio (JSON-RPC 2.0): `initialize`, `ping`, `tools/list`, `tools/call`; answers from the saved index, rebuilt when sources change. |

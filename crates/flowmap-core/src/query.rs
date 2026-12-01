@@ -2,11 +2,12 @@
 //!
 //! Rankings and scores are pinned by the golden tests in `tests/golden.rs`.
 
-use crate::bm25::bm25;
-use crate::model::{CodeNode, FeatureIndex, Flow};
+use crate::bm25::{bm25, bm25_with};
+use crate::model::{CodeNode, FeatureIndex, Flow, IndexStats};
 use crate::text::terms;
 use regex::Regex;
-use std::collections::{HashMap, HashSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 
 /// How the final symbol score mixes signals (each normalised to 0..1 first):
@@ -77,47 +78,73 @@ impl Default for QueryOptions<'_> {
     }
 }
 
-/// Inverse document frequency over node name + concern terms: a context word like
-/// "user" that appears all over the codebase counts for less than "email".
-struct Idf {
-    df: HashMap<String, usize>,
-    n: f64,
+/// The symbol's own name: the last segment of `Class.method`.
+fn own_name(name: &str) -> &str {
+    name.rsplit('.').next().unwrap_or(name)
 }
 
-impl Idf {
-    fn of(&self, t: &str) -> f64 {
-        (1.0 + self.n / (1.0 + *self.df.get(t).unwrap_or(&0) as f64)).ln()
+/// Fill in the query-time data: each symbol's concern terms, own-name terms and
+/// test-file flag, plus the corpus statistics (symbol and file document
+/// frequencies, mean file length). Called once at index time, so a query only
+/// reads them. Queries on an index without them compute the same values on the
+/// fly, with identical results.
+pub fn prepare(index: &mut FeatureIndex) {
+    let mut name_df: BTreeMap<String, u32> = BTreeMap::new();
+    for n in index.nodes.values_mut() {
+        n.concern_terms = terms(&n.concerns.join(" "));
+        n.own_terms = terms(own_name(&n.name));
+        n.test_file = is_test_file(&n.file);
+        let uniq: HashSet<&String> = n.name_terms.iter().chain(n.concern_terms.iter()).collect();
+        for t in uniq {
+            *name_df.entry(t.clone()).or_insert(0) += 1;
+        }
     }
+    let mut file_df: BTreeMap<String, u32> = BTreeMap::new();
+    for f in index.files.values() {
+        for t in f.tf.keys() {
+            *file_df.entry(t.clone()).or_insert(0) += 1;
+        }
+    }
+    let file_avg_len = index.files.values().map(|d| d.len as f64).sum::<f64>() / (index.files.len().max(1) as f64);
+    index.stats = Some(IndexStats { name_df, file_df, file_avg_len });
+}
+
+/// A node plus its query-time data: borrowed when the index is prepared,
+/// computed otherwise.
+struct NodeView<'a> {
+    node: &'a CodeNode,
+    concern_terms: Cow<'a, [String]>,
+    own_terms: Cow<'a, [String]>,
+    test_file: bool,
 }
 
 /// How well a single node matches the query by name: name > concern > body.
-fn score_name(node: &CodeNode, concern_terms: &[String], q: &[String], idf: &Idf) -> (f64, Vec<String>) {
-    let own: HashSet<&str> = node.name_terms.iter().map(String::as_str).collect();
-    let body: HashSet<&str> = node.body_terms.iter().map(String::as_str).collect();
+/// `idf[i]` is the inverse document frequency of `q[i]`.
+fn score_name(v: &NodeView, q: &[String], idf: &[f64]) -> (f64, Vec<String>) {
+    let node = v.node;
     let mut score = 0.0;
     let mut matched = vec![];
-    for t in q {
+    for (t, idf_t) in q.iter().zip(idf) {
         let mut s: f64 = 0.0;
-        if own.contains(t.as_str()) {
+        if node.name_terms.contains(t) {
             s = 2.0;
         }
-        if concern_terms.contains(t) {
+        if v.concern_terms.contains(t) {
             s = s.max(1.0);
         }
-        if s == 0.0 && body.contains(t.as_str()) {
+        if s == 0.0 && node.body_terms.contains(t) {
             s = 0.5;
         }
         if s > 0.0 {
             matched.push(t.clone());
         }
-        score += s * idf.of(t);
+        score += s * idf_t;
     }
     // Several request words in the symbol's *own* name ("isValidEmail" for "email
     // validation") is the strongest single signal we have lexically.
-    let own_name = terms(node.name.rsplit('.').next().unwrap_or(&node.name));
-    let in_own: Vec<&String> = q.iter().filter(|t| own_name.contains(t)).collect();
+    let in_own: Vec<f64> = q.iter().zip(idf).filter(|(t, _)| v.own_terms.contains(t)).map(|(_, i)| *i).collect();
     if in_own.len() >= 2 {
-        score += in_own.iter().map(|t| idf.of(t)).sum::<f64>();
+        score += in_own.iter().sum::<f64>();
     }
     // Prefer nodes that cover more of the request (softly), and real code over containers.
     score *= 0.5 + (0.5 * matched.len() as f64) / (q.len().max(1) as f64);
@@ -135,33 +162,64 @@ pub fn run_query<'a>(index: &'a FeatureIndex, query: &str, opts: QueryOptions) -
     let q = terms(query);
     let w = ranker(opts.ranker).unwrap_or_else(|| ranker(DEFAULT_RANKER).unwrap());
 
-    // Per-node concern terms are used twice (idf + scoring): compute once.
-    let nodes: Vec<&CodeNode> = index.nodes.values().collect();
-    let concern_terms: Vec<Vec<String>> = nodes.iter().map(|n| terms(&n.concerns.join(" "))).collect();
+    let views: Vec<NodeView<'a>> = match &index.stats {
+        Some(_) => index
+            .nodes
+            .values()
+            .map(|n| NodeView { node: n, concern_terms: Cow::Borrowed(&n.concern_terms), own_terms: Cow::Borrowed(&n.own_terms), test_file: n.test_file })
+            .collect(),
+        None => index
+            .nodes
+            .values()
+            .map(|n| NodeView {
+                node: n,
+                concern_terms: Cow::Owned(terms(&n.concerns.join(" "))),
+                own_terms: Cow::Owned(terms(own_name(&n.name))),
+                test_file: is_test_file(&n.file),
+            })
+            .collect(),
+    };
 
-    let mut df: HashMap<String, usize> = HashMap::new();
-    for (n, ct) in nodes.iter().zip(&concern_terms) {
-        let uniq: HashSet<&String> = n.name_terms.iter().chain(ct.iter()).collect();
-        for t in uniq {
-            *df.entry(t.clone()).or_insert(0) += 1;
+    // Inverse document frequency over symbol name + concern terms: a context word
+    // like "user" that appears all over the codebase counts for less than "email".
+    let df_of: Box<dyn Fn(&str) -> f64> = match &index.stats {
+        Some(st) => Box::new(|t: &str| st.name_df.get(t).copied().unwrap_or(0) as f64),
+        None => {
+            let mut df: HashMap<&str, u32> = HashMap::new();
+            for v in &views {
+                let uniq: HashSet<&String> = v.node.name_terms.iter().chain(v.concern_terms.iter()).collect();
+                for t in uniq {
+                    *df.entry(t.as_str()).or_insert(0) += 1;
+                }
+            }
+            let df: HashMap<String, u32> = df.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+            Box::new(move |t: &str| df.get(t).copied().unwrap_or(0) as f64)
         }
-    }
-    let idf = Idf { df, n: nodes.len() as f64 };
+    };
+    let n = views.len() as f64;
+    let idf: Vec<f64> = q.iter().map(|t| (1.0 + n / (1.0 + df_of(t))).ln()).collect();
 
-    let name_scores: Vec<(f64, Vec<String>)> = nodes.iter().zip(&concern_terms).map(|(n, ct)| score_name(n, ct, &q, &idf)).collect();
+    let name_scores: Vec<(f64, Vec<String>)> = views.iter().map(|v| score_name(v, &q, &idf)).collect();
     let max_name = max_or_tiny(name_scores.iter().map(|s| s.0));
 
-    let file_scores = if w.file > 0.0 || w.body > 0.0 { bm25(&index.files, &q) } else { HashMap::new() };
+    let file_scores = if w.file == 0.0 && w.body == 0.0 {
+        HashMap::new()
+    } else if let Some(st) = &index.stats {
+        bm25_with(&index.files, &q, |t| st.file_df.get(t).copied().unwrap_or(0) as f64, st.file_avg_len)
+    } else {
+        bm25(&index.files, &q)
+    };
     let max_file = max_or_tiny(file_scores.values().copied());
 
-    let mut node_scores: Vec<ScoredNode<'a>> = Vec::with_capacity(nodes.len());
-    let mut score_by_id: HashMap<&str, f64> = HashMap::with_capacity(nodes.len());
-    for (node, (name_score, name_matched)) in nodes.iter().zip(name_scores) {
+    let mut node_scores: Vec<ScoredNode<'a>> = Vec::with_capacity(views.len());
+    let mut score_by_id: HashMap<&str, f64> = HashMap::with_capacity(views.len());
+    for (v, (name_score, name_matched)) in views.iter().zip(name_scores) {
+        let node = v.node;
         let f = file_scores.get(&node.file).copied().unwrap_or(0.0) / max_file;
         let used: Vec<&String> = q.iter().filter(|t| node.body_terms.contains(t) || node.name_terms.contains(t)).collect();
         let body_cov = used.len() as f64 / q.len().max(1) as f64;
         let mut score = w.name * (name_score / max_name) + w.file * f + w.body * f * body_cov;
-        if is_test_file(&node.file) {
+        if v.test_file {
             score *= 0.3;
         }
         if node.kind == "object" {
@@ -184,12 +242,12 @@ pub fn run_query<'a>(index: &'a FeatureIndex, query: &str, opts: QueryOptions) -
         .map(|flow| {
             let mut s = 0.0;
             let mut matched = vec![];
-            for t in &q {
+            for (t, idf_t) in q.iter().zip(&idf) {
                 let tw = flow.terms.get(t).copied().unwrap_or(0.0);
                 if tw > 0.0 {
                     matched.push(t.clone());
                 }
-                s += tw * idf.of(t);
+                s += tw * idf_t;
             }
             (s * (matched.len() as f64 / q.len().max(1) as f64), matched)
         })

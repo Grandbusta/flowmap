@@ -39,7 +39,7 @@ impl Server {
         Ok(Server { root: root.canonicalize()?, index: None, fingerprint: (0, 0, 0) })
     }
 
-    /// The index to answer from. First use: the saved `.flowmap/index.json` (from
+    /// The index to answer from. First use: the saved `.flowmap/index.bin` (from
     /// `flowmap index`) if it is newer than the sources, else a fresh build.
     /// Later uses: rebuilt only when an indexed source file is added, removed or
     /// changed.
