@@ -108,6 +108,7 @@ def run_arm(case: dict, arm: str, repo: Path, sub: str, work: Path, model: str, 
 
     changed = [l for l in sh("git", "diff", "--name-only", cwd=root).splitlines() if l]
     changed += [l for l in sh("git", "ls-files", "--others", "--exclude-standard", cwd=root).splitlines() if l and not l.startswith(".flowmap/")]
+    shutil.rmtree(work / tag, ignore_errors=True)  # a full source copy per run fills the disk otherwise
     truth = set(case["truthFiles"])
     usage = result.get("usage", {})
     return {

@@ -69,7 +69,21 @@ git -C eval/repos/immich sparse-checkout set server
 
 Follow-up with the hedged hook wording (20 of those commits × 2 runs, $4): on right-pointer commits it kept the savings (tokens before first edit −35% [−50, −21], tool calls −27% [−41, −13], cost −6% [−15, +1]); on wrong-pointer commits the quality loss halved to −10 pts [−30, 0] and tool calls fell 20%. The remaining loss is one commit where the agent checked the pointer and still chose it, making a plausible fix in a different file from the real one.
 
-Takeaways: the hook pays off when retrieval is right, so retrieval quality is the main lever; most of a run's cost is the fixed context re-read each turn, so cost falls less than exploration; one codebase, one model, small n.
+### Second codebase: Immich (NestJS)
+
+The same runner on the 25 newest Immich commits from the eval set, two arms (no flowmap vs MCP + hook) × 2 repeats, Sonnet. 96 of 100 runs completed (the last 4 were lost to a full disk; every commit kept at least one run per arm), $11.50 including a 6-run pilot. The hook fired on 42 of 48 hook runs.
+
+| change vs no flowmap, same commit | all 25 commits | flowmap's top 5 had a changed file (17) | it did not (8) |
+|---|---|---|---|
+| cost per task | −1% [−7, +5] | +1% [−6, +7] | −3% [−16, +7] |
+| tokens processed | −5% [−13, +2] | −7% [−16, 0] | −1% [−16, +12] |
+| tokens before the first edit | +3% [−15, +22] | −2% [−25, +23] | +12% [0, +30] |
+| tool calls | **−12% [−23, −2]** | −13% [−27, 0] | −10% [−28, +5] |
+| right file edited | −2 pts [−8, +4] | −3 pts [−9, 0] | 0 pts [−19, +19] |
+
+**The Directus savings did not replicate.** On Immich the hook trimmed tool calls by about 12% and changed little else: no clear effect on tokens before the first edit, total tokens or cost, and no quality loss. Without flowmap the agent already found Immich's code quickly (median 7 tool calls; Immich's `controllers/`, `services/`, `repositories/` files are named after the feature), so there was less exploration to save.
+
+Takeaways: the hook helps most where finding the code is the expensive part, and it pays off only when retrieval is right, so retrieval quality is the main lever; where a codebase is easy to navigate it is roughly neutral. Most of a run's cost is the fixed context re-read each turn, so cost falls less than exploration. Two codebases, one model, small n.
 
 ## Benchmark: flowmap vs Graphify
 

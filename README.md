@@ -8,7 +8,7 @@ Ask an agent to "fix the user email validation" and it usually greps, opens a ha
 
 A backend already has a shape the agent could use: every request runs **route → middleware → controller → validation → service → data**. flowmap traces those chains ahead of time and ranks the functions in them against the task, so the agent gets a short list of `file:line` starting points and the flow they sit on, then reads only those spans.
 
-On 520 real commits from five open-source backends (Express and NestJS, TypeScript and JavaScript), flowmap put a file the commit changed in its top 5 picks **70–80% of the time**, ahead of whole-file search on every codebase, and reaching it cost **2–5× fewer tokens**. In an agent A/B on Directus, when those picks were right and the [hook](#4-recommended-add-context-to-every-prompt) was on, Claude used **about 35% fewer tokens before its first edit** and **about 25% fewer tool calls**. Details are in [docs/evaluation.md](docs/evaluation.md).
+On 520 real commits from five open-source backends (Express and NestJS, TypeScript and JavaScript), flowmap put a file the commit changed in its top 5 picks **70–80% of the time**, ahead of whole-file search on every codebase, and reaching it cost **2–5× fewer tokens**. In agent A/B tests with the [hook](#4-recommended-add-context-to-every-prompt) on, Claude used **about 35% fewer tokens before its first edit and 25% fewer tool calls on Directus** when flowmap's picks were right; on Immich, whose files are already easy to find, the gain was smaller (**about 12% fewer tool calls**, no clear token saving). Details are in [docs/evaluation.md](docs/evaluation.md).
 
 ## Quick start
 

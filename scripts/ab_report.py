@@ -54,7 +54,9 @@ def main():
     by = defaultdict(lambda: defaultdict(list))
     for r in runs:
         by[r["sha"]][r["arm"]].append(r)
-    commits = [s for s, arms in by.items() if all(arms.get(x) for x in ARMS)]
+    arms_here = [x for x in ARMS if any(r["arm"] == x for r in runs)]  # e.g. a two-arm run
+    others = [x for x in arms_here if x != "none"]
+    commits = [s for s, arms in by.items() if all(arms.get(x) for x in arms_here)]
 
     rank = {}
     if a.ranks:
@@ -69,7 +71,7 @@ def main():
     out.append(f"Total spend: ${total:.2f}. Model and settings: see the runner. Each arm averaged over its repeats per commit.\n")
 
     out += ["## Per arm (mean over commits)", "", "| arm | right file edited | " + " | ".join(m[1] for m in METRICS) + " | called find |", "|---|---|" + "---|" * len(METRICS) + "---|"]
-    for arm in ARMS:
+    for arm in arms_here:
         per_commit = {s: by[s][arm] for s in commits}
         hit = mean([mean([1.0 if r["hit"] else 0.0 for r in rs]) for rs in per_commit.values()])
         cells = []
@@ -80,10 +82,10 @@ def main():
         out.append(f"| {arm} | {hit * 100:.0f}% | " + " | ".join(cells) + f" | {find * 100:.0f}% |")
 
     def paired(subset, title):
-        lines = [f"### {title} (n={len(subset)} commits)", "", "Change vs `none` on the same commit; 95% bootstrap interval in brackets. Negative = flowmap cheaper/faster.", "", "| metric | mcp | mcp+hook |", "|---|---|---|"]
+        lines = [f"### {title} (n={len(subset)} commits)", "", "Change vs `none` on the same commit; 95% bootstrap interval in brackets. Negative = flowmap cheaper/faster.", "", "| metric | " + " | ".join(others) + " |", "|---|" + "---|" * len(others)]
         for key, label, _ in METRICS:
             row = [label]
-            for arm in ["mcp", "mcp+hook"]:
+            for arm in others:
                 diffs = []
                 for s in subset:
                     base, other = mean([r.get(key) for r in by[s]["none"]]), mean([r.get(key) for r in by[s][arm]])
@@ -93,7 +95,7 @@ def main():
                 row.append(f"{pct(mean(diffs))} [{pct(lo)}, {pct(hi)}]" if diffs else "–")
             lines.append("| " + " | ".join(row) + " |")
         hits = ["right file edited"]
-        for arm in ["mcp", "mcp+hook"]:
+        for arm in others:
             d = [mean([1.0 if r["hit"] else 0.0 for r in by[s][arm]]) - mean([1.0 if r["hit"] else 0.0 for r in by[s]["none"]]) for s in subset]
             lo, hi = boot_ci(d)
             hits.append(f"{mean(d) * 100:+.0f} pts [{lo * 100:+.0f}, {hi * 100:+.0f}]" if d and lo is not None else "–")
@@ -107,10 +109,10 @@ def main():
         out += [""] + paired(good, "Commits where flowmap's top 5 had a changed file")
         out += [""] + paired(weak, "Commits where it did not")
 
-    out += ["", "## Per commit (mean cost; right-file rate)", "", "| commit | flowmap rank | task | none | mcp | mcp+hook |", "|---|---|---|---|---|---|"]
+    out += ["", "## Per commit (mean cost; right-file rate)", "", "| commit | flowmap rank | task | " + " | ".join(arms_here) + " |", "|---|---|---|" + "---|" * len(arms_here)]
     for s in commits:
         cells = []
-        for arm in ARMS:
+        for arm in arms_here:
             rs = by[s][arm]
             cells.append(f"${mean([r['cost_usd'] for r in rs]):.3f} · {sum(r['hit'] for r in rs)}/{len(rs)}")
         out.append(f"| {s[:9]} | {rank.get(s[:9], '–')} | {by[s]['none'][0]['query'][:60].replace('|', '/')} | " + " | ".join(cells) + " |")
