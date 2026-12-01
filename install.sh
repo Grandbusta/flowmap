@@ -4,7 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/Grandbusta/flowmap/main/install.sh | sh
 #
 # Options (environment variables):
-#   FLOWMAP_VERSION=v0.1.0          install a specific release (default: latest)
+#   FLOWMAP_VERSION=v0.2.0          install a specific release (default: latest)
 #   FLOWMAP_INSTALL_DIR=/usr/local/bin   where to put the binary (default: ~/.local/bin)
 #
 # Supports macOS (Apple silicon, Intel) and Linux (x86_64, arm64; static musl

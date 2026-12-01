@@ -94,7 +94,7 @@ The wording is deliberately hedged ("about 1 in 4 times the best match is plausi
 ## Other ways to install
 
 - **Windows:** download `flowmap-x86_64-pc-windows-msvc.zip` from the [latest release](https://github.com/Grandbusta/flowmap/releases/latest) and put `flowmap.exe` on your `PATH`.
-- **Pin a version or change the folder:** `FLOWMAP_VERSION=v0.1.0 FLOWMAP_INSTALL_DIR=/usr/local/bin sh install.sh`. The installer verifies each download's SHA-256 checksum; Linux builds are static and run on any distribution.
+- **Pin a version or change the folder:** `FLOWMAP_VERSION=v0.2.0 FLOWMAP_INSTALL_DIR=/usr/local/bin sh install.sh`. The installer verifies each download's SHA-256 checksum; Linux builds are static and run on any distribution.
 - **From source** (Rust 1.85+): `cargo install --locked --git https://github.com/Grandbusta/flowmap flowmap`
 
 ## CLI (inspect and script)
