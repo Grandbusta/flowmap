@@ -74,7 +74,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp install.sh dist/
+          # Notes: this tag's section of CHANGELOG.md, plus install lines; GitHub's generated notes if there is none.
+          awk -v tag="## ${GITHUB_REF_NAME}" '$0 == tag {on = 1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          if [ -s notes.md ]; then
+            printf '\n**Install or upgrade** (macOS, Linux):\n\n```bash\ncurl -fsSL https://raw.githubusercontent.com/%s/main/install.sh | FLOWMAP_VERSION=%s sh\n```\n\nWindows: download `flowmap-x86_64-pc-windows-msvc.zip` below. Full history: [CHANGELOG.md](https://github.com/%s/blob/main/CHANGELOG.md).\n' \
+              "${GITHUB_REPOSITORY}" "${GITHUB_REF_NAME}" "${GITHUB_REPOSITORY}" >> notes.md
+            notes=(--notes-file notes.md)
+          else
+            notes=(--generate-notes)
+          fi
           gh release create "${GITHUB_REF_NAME}" dist/* \
             --title "flowmap ${GITHUB_REF_NAME}" \
-            --generate-notes \
+            "${notes[@]}" \
             --verify-tag

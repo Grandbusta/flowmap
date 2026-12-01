@@ -212,7 +212,7 @@ checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
 name = "flowmap"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "flowmap-core",
@@ -222,7 +222,7 @@ dependencies = [
 
 [[package]]
 name = "flowmap-bench"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bincode",
  "flowmap-core",
@@ -236,7 +236,7 @@ dependencies = [
 
 [[package]]
 name = "flowmap-core"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "oxc_allocator",
@@ -255,7 +255,7 @@ dependencies = [
 
 [[package]]
 name = "flowmap-eval"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "flowmap-core",
@@ -267,7 +267,7 @@ dependencies = [
 
 [[package]]
 name = "flowmap-mcp"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "flowmap-core",
